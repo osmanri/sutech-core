@@ -8,6 +8,7 @@ import {calculateField,ownedField,refresh,report,currentResult,waterField,card,c
 import {parseField,LIMITS} from './expert.js';
 import {fieldCsv,needsCheck} from './explain.js';
 import {planScreen,planInput} from './planner.js';
+import {potAction,potInput} from './pot.js';
 import {pilot,feedback,p} from './pilot.js';
 import {rememberMessage} from './screens.js';
 import {aiIntro} from './conversation.js';
@@ -74,6 +75,7 @@ async function historyScreen(id,lang,page=0,generation=null) {
  keys.push(back(lang));await screen(id,rows.length?`<b>${esc(t(lang,'btn_history'))}</b>`:tr(lang,'Расчётов пока нет.','Әзірге есеп жоқ.','No calculations yet.'),keyboard(keys),generation);
 }
 export async function action(id,data,expectedEpoch=null) {
+ if(data==='pot'||data==='pot:setup')return potAction(id,data,expectedEpoch);
  if(data.startsWith('wipe:yes')){
   const current=await user(id,null,expectedEpoch);
   if(data!==`wipe:yes:${current.generation}`||current.mode!=='wipe')return home(id,current.lang,current.generation);
@@ -218,26 +220,27 @@ export async function message(m,ctx) {
  const id=ownerId(m.from.id),text=(m.text??m.caption??'').trim();let u=await user(id,m.from.language_code);
  // Keep an AI question/photo in Telegram until its answer is safely saved.
  // Do not register it for the renderer's sweep while a request can still fail.
- const keepInput=!text.startsWith('/')&&!matchingButton(text)&&!m.web_app_data&&!['plan','expert','water'].includes(u.mode);
+ const keepInput=!text.startsWith('/')&&!matchingButton(text)&&!m.web_app_data&&!['plan','pot','expert','water'].includes(u.mode);
  if(!u.keyboardReset){
   const notice=await api.sendMessage({chat_id:id,text:'Su-Tech',reply_markup:{remove_keyboard:true}});
   await ignoreDelete(id,notice.message_id);u.keyboardReset=true;await saveUser(id,u);
  }
  if(!keepInput&&!await ignoreDelete(id,m.message_id))await rememberMessage(id,m.message_id,m.date);
  if(text.startsWith('/start')){
-  const entry=text.split(/\s+/)[1]??'',match=entry.match(/^(app|ai|pilot|demo|plan)_(ru|kz|en)$/);
+  const entry=text.split(/\s+/)[1]??'',match=entry.match(/^(app|ai|pilot|demo|plan|pot)_(ru|kz|en)$/);
   if(match){u.lang=match[2];await saveUser(id,u);return action(id,match[1],u.epoch);}
   if(u.languageChosen||u.screen)return action(id,'home',u.epoch);
   const initial=await navigate(id,'home',u.epoch);return screen(id,'Su-Tech\nРусский / Қазақша / English',languages(u.lang),initial.generation);
  }
  const command=text.split(/\s|@/)[0].toLowerCase();
- const route=matchingButton(text)??({'/menu':'home','/exit':'home','/cancel':'home','/app':'app','/help':'help','/about':'about','/language':'languages','/ai':'ai','/newchat':'ai:new','/pilot':'pilot','/demo':'demo','/plan':'plan','/fields':'fields','/history':'history'}[command]);
+ const route=matchingButton(text)??({'/menu':'home','/exit':'home','/cancel':'home','/app':'app','/help':'help','/about':'about','/language':'languages','/ai':'ai','/newchat':'ai:new','/pilot':'pilot','/demo':'demo','/plan':'plan','/pot':'pot','/fields':'fields','/history':'history'}[command]);
  if(route)return action(id,route,u.epoch);
  if(m.web_app_data){let payload;try{payload=JSON.parse(m.web_app_data.data);}catch{return action(id,'app',u.epoch);}return deliverCalculation(id,payload,u.epoch);}
  if(u.mode==='plan'){
   const input=m.location?`${m.location.latitude} ${m.location.longitude}`:text;
   const payload=await planInput(id,input,null,u.epoch);if(payload)return deliverCalculation(id,payload,u.epoch);return;
  }
+ if(u.mode==='pot')return potInput(id,u,text);
  if(u.mode==='expert'&&u.expert){
   try{
    const row=await setExpert(id,u.expert.id,u.expert.key,String(text).replace(',','.'),u.epoch);u.mode='home';u.expert=null;await saveUser(id,u);u=await navigate(id,'home',u.epoch);
