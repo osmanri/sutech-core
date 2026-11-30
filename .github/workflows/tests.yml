@@ -20,6 +20,9 @@ jobs:
       - name: Pump and flow-meter logic compiled and run on the PC
         working-directory: firmware/host_test
         run: g++ -std=c++17 -Wall -I. test_firmware.cpp -o test_firmware && ./test_firmware
+      - name: Soil meter readings compiled and checked on the PC
+        working-directory: firmware/host_test
+        run: g++ -std=c++17 -Wall -I. test_soil_meter.cpp -o test_soil_meter && ./test_soil_meter
   serverless:
     runs-on: ubuntu-24.04
     steps:
