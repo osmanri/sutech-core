@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased, 30 November
+
+- Standalone Arduino Uno soil meter reads the soil probe on A1 and reports its averaged raw value over USB. It supports manual watering experiments without the pump firmware.
+
 ## Unreleased, 25 November
 
 - The Telegram home menu opens a guided irrigation calculation. Enter plot size in hectares, square metres, sotkas or rectangular dimensions, send the plot pin, and use a planting date or an approximate growth stage. The setup asks whether the crop is outdoors, in greenhouse soil, or on a substrate before recommending a dose. Heated greenhouses require measured indoor ET₀. Reported doses are labelled as estimates, and actual watering can be entered in litres or cubic metres.
