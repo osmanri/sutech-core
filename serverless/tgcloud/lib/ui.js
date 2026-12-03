@@ -1,5 +1,5 @@
 import {user,navigateUser} from './store.js';
-import {tr,t,a,esc,language} from './i18n.js';
+import {tr,a} from './i18n.js';
 import {renderScreen,retireMessage} from './screens.js';
 export const APP_URL='https://app8796056339.tgcloud.ai/';
 function buttonStyle(data) {
@@ -11,11 +11,9 @@ export const button=(text,data,style=buttonStyle(data))=>({text,callback_data:da
 export const keyboard=rows=>({inline_keyboard:rows.filter(row=>row.length).map(row=>row.map(item=>item.web_app&&!item.style?{...item,style:'success'}:item))});
 export const back=lang=>[button(tr(lang,'‹ Назад','‹ Артқа','‹ Back'),'home')];
 export function homeKeys(lang) {return keyboard([
-  [button(tr(lang,'Рассчитать полив','Суаруды есептеу','Calculate irrigation'),'plan'),button(tr(lang,'🪴 Горшок','🪴 Құмыра','🪴 Pot'),'pot','primary')],
-  [{text:t(lang,'btn_webapp'),web_app:{url:`${APP_URL}?lang=${language(lang)}`}}],
-  [button(a(lang,'button'),'ai')],
-  [button(t(lang,'btn_fields'),'fields'),button(t(lang,'btn_history'),'history')],
-  [button(tr(lang,'Ещё','Тағы','More'),'more')]
+  [button(tr(lang,'Рассчитать полив','Суаруды есептеу','Calculate irrigation'),'plan')],
+  [button(tr(lang,'Горшок','Құмыра','Pot'),'pot'),button(tr(lang,'Мои поля','Алқаптарым','My fields'),'fields')],
+  [button(a(lang,'button'),'ai'),button(tr(lang,'Ещё','Тағы','More'),'more')]
 ]);}
 export const ignoreDelete=(chat,id)=>retireMessage(chat,id);
 export async function screen(id,text,markup,expectedGeneration=null,plain=false) {
@@ -26,4 +24,14 @@ export async function screen(id,text,markup,expectedGeneration=null,plain=false)
 export const navigate=(id,mode='home',expectedEpoch=null)=>navigateUser(id,mode,expectedEpoch);
 export const home=(id,lang,generation=null)=>screen(id,tr(lang,'<b>Su-Tech</b>\nПолив, поля и помощь по растениям. Выберите действие.','<b>Su-Tech</b>\nСуару, алқаптар және өсімдіктерге көмек. Әрекетті таңдаңыз.','<b>Su-Tech</b>\nIrrigation, fields and plant advice. Choose an action.'),homeKeys(lang),generation);
 export function languages(lang) {return keyboard([[button('Русский','lang:ru',lang==='ru'?'primary':undefined),button('Қазақша','lang:kz',lang==='kz'?'primary':undefined),button('English','lang:en',lang==='en'?'primary':undefined)],back(lang)]);}
-export function aiKeys(lang){return keyboard([[button(a(lang,'new_button'),'ai:new'),button(tr(lang,'История ИИ','ЖИ тарихы','AI history'),'ai:history')],[button(a(lang,'deep_button'),'ai:deep')],[button(tr(lang,'Культура на фото','Фотодағы дақыл','Crop in photo'),'ai:crop'),button(tr(lang,'Фото для обучения','Оқытуға арналған фото','Training photos'),'ai:photo-data')],[button(tr(lang,'Рассчитать полив в чате','Чатта суару есебі','Calculate in chat'),'plan')],back(lang)]);}
+export const aiBack=lang=>[button(tr(lang,'‹ К ИИ-агроному','‹ ЖИ-агрономға','‹ AI agronomist'),'ai')];
+export function aiKeys(lang){return keyboard([
+  [button(a(lang,'new_button'),'ai:new'),button(tr(lang,'История ИИ','ЖИ тарихы','AI history'),'ai:history')],
+  [button(tr(lang,'Настройки ИИ','ЖИ баптаулары','AI settings'),'ai:tools')],back(lang)
+]);}
+export function aiToolsKeys(lang){return keyboard([
+  [button(a(lang,'deep_button'),'ai:deep')],
+  [button(tr(lang,'Культура на фото','Фотодағы дақыл','Crop in photo'),'ai:crop')],
+  [button(tr(lang,'Фото для обучения','Оқытуға арналған фото','Training photos'),'ai:photo-data')],
+  [button(tr(lang,'Рассчитать полив в чате','Чатта суару есебі','Calculate in chat'),'plan')],aiBack(lang)
+]);}

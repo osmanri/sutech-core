@@ -1,5 +1,5 @@
 import {checkNudge,needsCheck,confidence,confidenceLine,whyCard,volumeRounded,firstDayNote,detailsBlock} from './explain.js';
-import {calculate,fieldKey,number,METHODS,VERSION,economics,PUMP_MAX_HOURS_PER_DAY,salinity,applicableResult} from './balance.js';
+import {calculate,capacity,fieldKey,number,METHODS,VERSION,economics,PUMP_MAX_HOURS_PER_DAY,salinity,applicableResult} from './balance.js';
 import {get,putGuarded,list,lock,unlock,ownerId,ownerState,nonce} from './store.js';
 import {weather} from './weather.js';
 import {parseField,cleanExpert,KEYS} from './expert.js';
@@ -71,37 +71,44 @@ function recompute(row,w) {
   row.result=today.result;row.deficit=today.end;row.last_day=w.day;row.weather=forecast;
   row.payload.day_of_growth=diffDays(w.day,row.planting);row.gap_days=gaps;row.version=VERSION;
 }
-const PHYSICAL=['crop','soil_type','irrigation_type','water_ec','soil_ec','custom_kc','custom_root_depth','custom_p','stage_days'];
+const PHYSICAL=['crop','soil_type','irrigation_type','water_ec','soil_ec','custom_kc','custom_root_depth','custom_p'];
 const COSTS=['power_price','pump_power_kw','pump_productivity_m3h'];
 const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null)||(a!==null&&b!==null&&a!==undefined&&b!==undefined&&a!==''&&b!==''&&Number(a)===Number(b));
 function physicalChange(previous,payload,parsed) {
   if(PHYSICAL.some(k=>!same(previous[k],payload[k])))return true;
   const before=parseField(previous);
-  return Math.abs(before.area_ha-parsed.area_ha)>1e-12||before.field_type!==parsed.field_type||before.saline!==parsed.saline||
+  return !same(before.stages,parsed.stages)||Math.abs(before.area_ha-parsed.area_ha)>1e-12||before.field_type!==parsed.field_type||before.saline!==parsed.saline||
     (parsed.field_type==='greenhouse'&&['greenhouse_et0','greenhouse_medium','greenhouse_heated'].some(k=>before[k]!==parsed[k]));
 }
 function freshRow(fieldId,key,payload,w,parsed) {
-  const row={id:fieldId,key,payload,planting:addDays(w.day,-parsed.day),closed_day:addDays(w.day,-1),
+  const row={id:fieldId,key,payload,planting:addDays(w.day,-parsed.day),setup_day:w.day,closed_day:addDays(w.day,-1),
     closed_deficit:parsed.yesterday,revision:1,events:[],checks:[],version:VERSION};
   recompute(row,w);return row;
 }
 export async function calculateField(id,payload,expectedEpoch=null) {
-  ownerId(id);const parsed=parseField(payload),key=fieldKey(payload,parsed);
+  ownerId(id);const key=fieldKey(payload,parseField(payload));
   const {epoch}=await ownerState(id,expectedEpoch);
   const guard=`field-key:${id}:${key}`,token=await lock(guard,45);if(!token)throw new Error('busy');
   try {
     let existing=(await list(id,'field',100)).find(f=>f.key===key);
     const lat=number(payload.latitude??payload.lat,'latitude',-90,90),lon=number(payload.longitude??payload.lon,'longitude',-180,180);
     const w=await weather(lat,lon),clean={...payload,latitude:lat,longitude:lon};
+    if(clean.growth_day_source==='stage')clean.growth_estimated=true;
+    if(existing&&clean.soil_estimated===true&&existing.payload.soil_estimated!==true){
+      clean.soil_type=existing.payload.soil_type;
+      clean.soil_estimated=false;
+    }
+    const parsed=parseField(clean);
     if(existing){
       // The planting date is kept from the stored field (the form may resend a stale day count from a
       // saved draft); only a change of the field itself restarts the balance.
-      if(physicalChange(existing.payload,payload,parsed)||COSTS.some(k=>!same(existing.payload[k],payload[k]))){
+      const confirmedSoil=existing.payload.soil_estimated===true&&clean.soil_estimated===false;
+      if(physicalChange(existing.payload,clean,parsed)||confirmedSoil||COSTS.some(k=>!same(existing.payload[k],clean[k]))){
         const guard2=`field:${existing.id}`,t2=await lock(guard2,45);if(!t2)throw new Error('busy');
         try{
           // A soil check/watering may have completed while weather was loading.
           existing=await ownedField(id,existing.id);migrate(existing,w.day);
-          if(physicalChange(existing.payload,payload,parsed)){
+          if(physicalChange(existing.payload,clean,parsed)){
             // The farmer corrected the field itself: start from the new inputs.
             if(existing.payload.expert)clean.expert=existing.payload.expert;
             const row=freshRow(existing.id,key,clean,w,parsed);
@@ -110,8 +117,10 @@ export async function calculateField(id,payload,expectedEpoch=null) {
             await putGuarded(`field:${row.id}`,id,'field',row,{...fence,existing:true});await saveCalculation(id,row,fence);return row;
           }
           const row=existing;
-          for(const k of COSTS)row.payload[k]=payload[k]??null;
-          recompute(row,w);row.revision++;row.submit='costs';
+          if(confirmedSoil)row.payload.soil_estimated=false;
+          const costsChanged=COSTS.some(k=>!same(row.payload[k],clean[k]));
+          for(const k of COSTS)row.payload[k]=clean[k]??null;
+          recompute(row,w);row.revision++;row.submit=costsChanged?'costs':'existing';
           await putGuarded(`field:${row.id}`,id,'field',row,{lease:[guard2,t2],parentLease:[guard,token],epoch,existing:true});return row;
         } finally {await unlock(guard2,t2);}
       }
@@ -141,7 +150,7 @@ export async function refresh(id,fieldId,w=null,parentLease=null,expectedEpoch=n
 }
 export async function waterField(id,fieldId,applied,expected,revision=null,expectedEpoch=null) {
   const {epoch}=await ownerState(id,expectedEpoch);
-  applied=number(applied,'applied_m3',.000001,1e9);expected=number(expected,'expected_deficit',.00000001,3000);
+  applied=number(applied,'applied_m3',.000001,1e9);expected=number(expected,'expected_deficit',0,3000);
   const guard=`field:${fieldId}`,token=await lock(guard,30);if(!token)throw new Error('busy');
   try {
     const row=await ownedField(id,fieldId);
@@ -176,19 +185,37 @@ export async function card(id,fieldId) {
   const row=await refresh(id,fieldId),f=parseField(row.payload),r=currentResult(row);
   return {id:row.id,name:row.name??'',crop:f.crop,area_ha:f.area_ha,status:r.status,date:row.last_day,timezone:row.weather.timezone,deficit:row.deficit,raw:r.raw,threshold:r.threshold,volume_m3:r.gross_m3,rain_mm:r.rain,etc_mm:r.etc,revision:row.revision,gap_days:row.gap_days??0};
 }
+function firstDayRange(row,field){
+  const unknownSoil=row.payload.soil_estimated===true,unknownMoisture=row.payload.moisture_estimated===true;
+  if((!unknownSoil&&!unknownMoisture)||row.setup_day!==row.last_day||field.field_type!=='open'||field.crop==='rice'||field.saline||eventsOn(row,row.last_day).length)return null;
+  const soils=unknownSoil?['sand','loam','clay']:[field.soil];
+  const moisture=unknownMoisture?Object.values(SOIL_LEVELS):[field.moisture_condition==='recent'?0:SOIL_LEVELS[field.moisture_condition]];
+  const volumes=soils.flatMap(soil=>moisture.map(fraction=>{
+    const [,raw]=capacity(soil,field.zr,field.p);
+    return calculate({...field,soil,yesterday:raw*fraction},row.weather.et0,row.weather.rain).gross_m3;
+  }));
+  const min=Math.min(...volumes),max=Math.max(...volumes);
+  return min<max?[min,max]:null;
+}
 export function report(row,lang,details=false) {
   const field=parseField(row.payload),r=currentResult(row);
+  const range=firstDayRange(row,field);
   const state={critical:tr(lang,'Полив нужен: запас влаги ниже порога','Суару қажет: ылғал қоры шектен төмен','Water now: moisture is below the threshold'),
     irrigate:tr(lang,'Сегодня нужен полив','Бүгін суару қажет','Irrigation is needed today'),
     deferred:tr(lang,'Сегодня можно не поливать','Бүгін суармаса болады','No irrigation needed today'),rice:tr(lang,'Расчёт для риса','Күрішке арналған есеп','Rice water estimate'),unsupported:tr(lang,'Совет по поливу не выдаётся','Суару кеңесі берілмейді','No irrigation advice is given')}[r.status];
-  let s=`<b>${esc(state)}</b>\n${esc(t(lang,'report_crop_'+field.crop))} · ${fmt(field.area_ha,6)} ${tr(lang,'га','га','ha')}\n${esc(row.last_day)} · ${esc(row.weather.timezone??'')}\n\n`;
+  let s=`<b>${esc(range?tr(lang,'Ориентир по поливу','Суару бағдары','Irrigation estimate'):state)}</b>\n${esc(t(lang,'report_crop_'+field.crop))} · ${fmt(field.area_ha,6)} ${tr(lang,'га','га','ha')}\n${esc(row.last_day)} · ${esc(row.weather.timezone??'')}\n\n`;
   if(r.status==='unsupported')return s+(r.unsupported_reason==='substrate'?tr(lang,'Теплица на субстрате (минвата, кокос): метод водного баланса почвы не подходит. Поливом на субстрате управляют по доле дренажа, обратитесь к агроному.','Субстраттағы жылыжай (минвата, кокос): топырақ су балансы әдісі жарамайды. Субстратта суаруды дренаж үлесімен басқарады, агрономға жүгініңіз.','Greenhouse on a substrate (rockwool, coco): the soil water balance does not apply. Substrate irrigation is managed by the drainage fraction; ask an agronomist.'):tr(lang,'Отапливаемая теплица: оценка по уличной погоде здесь неверна (растения пьют из-за отопления и света, а не уличной жары). Введите измеренный ET₀ теплицы или обратитесь к агроному; пока совет не выдаётся.','Жылытылатын жылыжай: сыртқы ауа райымен бағалау мұнда дұрыс емес (өсімдік жылыту мен жарыққа байланысты су ішеді). Жылыжайдың өлшенген ET₀ мәнін енгізіңіз немесе агрономға жүгініңіз; әзірге кеңес берілмейді.','Heated greenhouse: an estimate from outdoor weather is wrong here (the crop drinks because of heating and light, not outdoor heat). Enter a measured greenhouse ET₀ or ask an agronomist; no advice is given for now.'));
-  if(r.status!=='deferred')s+=`<b>${tr(lang,'Подать воды','Берілетін су','Apply water')}: ≈ ${volumeRounded(r.gross_m3,lang)}</b>\n`+firstDayNote(field,r,lang);
+  if(range){
+    s+=`<b>${tr(lang,'Диапазон по состоянию почвы','Топырақ күйіне қарай көлем','Range across soil scenarios')}: ${range.map(value=>volumeRounded(value,lang)).join(' – ')}</b>\n`;
+    s+=tr(lang,'Проверьте землю под поверхностью в двух-трёх местах и нажмите «Записать влажность почвы».','Беткі қабат астындағы жерді екі-үш жерден тексеріп, «Топырақ ылғалын енгізу» түймесін басыңыз.','Check below the surface in two or three spots and choose “Report soil moisture”.')+'\n';
+  }else if(r.status!=='deferred')s+=`<b>${tr(lang,'Подать воды','Берілетін су','Apply water')}: ≈ ${volumeRounded(r.gross_m3,lang)}</b>\n`+firstDayNote(field,r,lang);
+  if(!range&&row.payload.soil_estimated===true)s+=tr(lang,'Тип почвы не указан: для расчёта принят суглинок.','Топырақ түрі көрсетілмеген: есепте саздақ алынды.','Soil type was skipped. The calculation uses loam.')+'\n';
+  if(row.payload.location_source==='region')s+=tr(lang,'Погода взята для выбранного города. Для местного прогноза отметьте поле на карте.','Ауа райы таңдалған қала бойынша алынды. Жергілікті болжам үшін алқапты картада белгілеңіз.','Weather is for the selected city. Mark the field on the map for a more local forecast.')+'\n';
   if(row.payload.growth_estimated===true)s+=esc(q(lang,'growth_estimated'))+'\n';
-  if(r.irrigation_days>1)s+=tr(lang,`⚠️ Насос за сутки подаёт не больше ${fmt(r.max_daily_m3,0)} м³ (${PUMP_MAX_HOURS_PER_DAY} ч работы). Объём больше: разделите полив на ${r.irrigation_days} дн., около ${fmt(r.gross_m3/r.irrigation_days,0)} м³ в день.\n`,`⚠️ Сорғы тәулігіне ${fmt(r.max_daily_m3,0)} м³-ден артық бере алмайды (${PUMP_MAX_HOURS_PER_DAY} сағ жұмыс). Көлем одан көп: суаруды ${r.irrigation_days} күнге бөліңіз, күніне шамамен ${fmt(r.gross_m3/r.irrigation_days,0)} м³.\n`,`⚠️ The pump delivers at most ${fmt(r.max_daily_m3,0)} m³ per day (${PUMP_MAX_HOURS_PER_DAY} h of running). The volume is larger: split the watering over ${r.irrigation_days} days, about ${fmt(r.gross_m3/r.irrigation_days,0)} m³ a day.\n`);
-  if(!details&&r.status!=='unsupported'){const c=confidence(row,field,r);s+=confidenceLine(needsCheck(row)&&c.raise==='check'?{...c,raise:null}:c,lang)+'\n\n';}
+  if(!range&&r.irrigation_days>1)s+=tr(lang,`⚠️ Насос за сутки подаёт не больше ${fmt(r.max_daily_m3,0)} м³ (${PUMP_MAX_HOURS_PER_DAY} ч работы). Объём больше: разделите полив на ${r.irrigation_days} дн., около ${fmt(r.gross_m3/r.irrigation_days,0)} м³ в день.\n`,`⚠️ Сорғы тәулігіне ${fmt(r.max_daily_m3,0)} м³-ден артық бере алмайды (${PUMP_MAX_HOURS_PER_DAY} сағ жұмыс). Көлем одан көп: суаруды ${r.irrigation_days} күнге бөліңіз, күніне шамамен ${fmt(r.gross_m3/r.irrigation_days,0)} м³.\n`,`⚠️ The pump delivers at most ${fmt(r.max_daily_m3,0)} m³ per day (${PUMP_MAX_HOURS_PER_DAY} h of running). The volume is larger: split the watering over ${r.irrigation_days} days, about ${fmt(r.gross_m3/r.irrigation_days,0)} m³ a day.\n`);
+  if(!details&&!range){const c=confidence(row,field,r);s+=confidenceLine(needsCheck(row)&&c.raise==='check'?{...c,raise:null}:c,lang)+'\n\n';}
   s+=tr(lang,'После полива отметьте фактический объём.','Суарғаннан кейін нақты көлемді белгілеңіз.','After watering, record the actual amount.');
-  if(!details){const n=checkNudge(row,lang);if(n)s+='\n\n'+n;}
+  if(!details&&!range){const n=checkNudge(row,lang);if(n)s+='\n\n'+n;}
   if(row.gap_days)s+=`\n\n${tr(lang,`Пропуск наблюдений: ${row.gap_days} дн. Проверьте влажность почвы перед поливом.`,`Бақылау үзілісі: ${row.gap_days} күн. Суармас бұрын топырақ ылғалын тексеріңіз.`,`Observation gap: ${row.gap_days} days. Check soil moisture before watering.`)}`;
   if(r.leaching_impossible)s+='\n\n'+tr(lang,`🧂 Вода ${fmt(field.water_ec)} дСм/м слишком солёная для этой культуры: обычная промывка невозможна. Нужен агроном.`,`🧂 ${fmt(field.water_ec)} дСм/м су бұл дақыл үшін тым тұзды: әдеттегі шаю мүмкін емес. Агроном қажет.`,`🧂 Water of ${fmt(field.water_ec)} dS/m is too salty for this crop: usual leaching is not possible. An agronomist is needed.`);
   else if(r.leaching_fraction!==null&&r.leaching_fraction!==undefined)s+='\n\n'+tr(lang,`🧂 Вода для промывки солей: вода ${fmt(field.water_ec)} дСм/м, доля промывки ${fmt(r.leaching_fraction*100)}%. Объём увеличен, чтобы вымывать соли (FAO-29).`,`🧂 Тұзды шаю суы: су ${fmt(field.water_ec)} дСм/м, шаю үлесі ${fmt(r.leaching_fraction*100)}%. Тұзды шаю үшін көлем арттырылды (FAO-29).`,`🧂 Leaching water: irrigation water ${fmt(field.water_ec)} dS/m, leaching fraction ${fmt(r.leaching_fraction*100)}%. The volume is increased to wash out salts (FAO-29).`);
