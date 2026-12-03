@@ -2,7 +2,7 @@
 
 ## Unreleased, 3 December
 
-- Restored the original Liquid Glass layouts and palette. Added an LED water drop, light beams, press ripples, sliding arrows, a busy indicator and animated meters that follow the demo inputs and published chart data. Motion follows the system accessibility setting.
+- Restored the original Liquid Glass layouts and palette in a single light theme. The LED panel cycles between water, a seedling, the sun and waves with a pause control. The website includes light beams, press ripples, sliding arrows, a busy indicator and animated meters that reflect the demo inputs and published chart data. Motion follows the system accessibility setting.
 - Telegram shows five actions in its home menu. Field reports prioritize water and soil checks; exports, feedback, expert settings and deletion sit under Field actions. The AI screen groups photo and response settings separately.
 
 ## Unreleased, 30 November
