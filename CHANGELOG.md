@@ -2,6 +2,7 @@
 
 ## Unreleased, 3 December
 
+- Restored Su-Tech's original forest and lime color palette. Added a brief beam background, press ripples, sliding arrows, selected-card border animation and section reveals inspired by Animata.
 - The calculator and public website use solid, high-contrast surfaces and a quieter map-centered layout, with short transitions for reading, selection and help. Motion follows the system accessibility setting.
 - Telegram shows five actions in its home menu. Field reports prioritize water and soil checks; exports, feedback, expert settings and deletion sit under Field actions. The AI screen groups photo and response settings separately.
 
