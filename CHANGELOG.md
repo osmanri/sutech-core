@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased, 3 December
+
+- The calculator and public website use solid, high-contrast surfaces and a quieter map-centered layout, with short transitions for reading, selection and help. Motion follows the system accessibility setting.
+- Telegram shows five actions in its home menu. Field reports prioritize water and soil checks; exports, feedback, expert settings and deletion sit under Field actions. The AI screen groups photo and response settings separately.
+
 ## Unreleased, 30 November
 
 - Telegram includes a Pot screen for manual watering. Save two soil-meter reference readings and a measured syringe dose, then send a fresh `Soil:` reading to get the measured dose or wait. Pot settings are private to the chat.
