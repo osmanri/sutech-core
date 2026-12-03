@@ -2,6 +2,7 @@
 
 ## Unreleased, 3 December
 
+- Field setup shows growth-stage choices up front and keeps water calculations available when pump-cost details are incomplete. The first open-field report shows a soil scenario range when inputs are unknown. Equivalent crop calendars and known soil types retain the saved balance, and real watering can be logged even on a day with a zero recommendation.
 - Restored the original Liquid Glass layouts and palette in a single light theme. The LED panel cycles between water, a seedling, the sun and waves with a pause control. The website includes light beams, press ripples, sliding arrows, a busy indicator and animated meters that reflect the demo inputs and published chart data. Motion follows the system accessibility setting.
 - Telegram shows five actions in its home menu. Field reports prioritize water and soil checks; exports, feedback, expert settings and deletion sit under Field actions. The AI screen groups photo and response settings separately.
 

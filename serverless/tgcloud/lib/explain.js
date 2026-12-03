@@ -13,6 +13,8 @@ export function confidence(row,field,r,now=Date.now()) {
   if(field.crop!=='rice'&&field.crop!=='other'&&CROP_STATUS[field.crop]!=='FAO-56')reasons.push('crop_stages');
   if(field.crop==='other')reasons.push('crop_custom');
   if(row.payload.growth_estimated===true)reasons.push('estimated_growth');
+  if(row.payload.soil_estimated===true)reasons.push('estimated_soil');
+  if(row.payload.location_source==='region')reasons.push('nearby_weather');
   if(ageDays===null)reasons.push('no_check');else if(ageDays>7)reasons.push('old_check');
   if(field.saline&&field.water_ec==null&&field.soil_ec==null)reasons.push('saline_unmeasured');
   if(field.field_type==='greenhouse'&&field.greenhouse_et0==null)reasons.push('greenhouse_estimate');
@@ -22,11 +24,11 @@ export function confidence(row,field,r,now=Date.now()) {
   const raise=reasons.includes('no_check')||reasons.includes('old_check')?'check':reasons.includes('saline_unmeasured')?'salinity':reasons.includes('gap')?'gap':reasons.length?'assumptions':null;
   return {level,reasons,raise};
 }
-const LEVEL={high:['🟢','Данные указаны, проверка влажности свежая','Деректер енгізілген, ылғал жақында тексерілген','Inputs provided; soil moisture checked recently'],medium:['🟡','Данные: есть допущения или пропуски','Деректер: болжамдар немесе олқылықтар бар','Inputs: assumptions or gaps remain'],low:['🔴','Нужен агроном или проверка данных','Агроном немесе деректерді тексеру қажет','An agronomist or an input check is needed']};
+const LEVEL={high:['🟢','Данные указаны, проверка влажности свежая','Деректер енгізілген, ылғал жақында тексерілген','Inputs provided; soil moisture checked recently'],medium:['🟡','Объём полива ориентировочный','Суару көлемі шамамен','Irrigation volume is approximate'],low:['🔴','Проверьте почву перед поливом','Суармас бұрын топырақты тексеріңіз','Check the soil before watering']};
 const RAISE={check:['Подтвердите влажность почвы кнопкой «Записать влажность почвы».','«Топырақ ылғалын енгізу» батырмасымен ылғалды растаңыз.','Confirm soil moisture with the “Report soil moisture” button.'],
   salinity:['Если почва солёная, укажите анализ воды и почвы (ECw, ECe).','Топырақ сортаң болса, су мен топырақ талдауын (ECw, ECe) көрсетіңіз.','If the soil is saline, enter a water and soil analysis (ECw, ECe).'],
   gap:['Проверьте влажность почвы: были дни без данных погоды.','Топырақ ылғалын тексеріңіз: ауа райы деректері жоқ күндер болды.','Check the soil moisture: some days had no weather data.'],
-  assumptions:['Уточните допущения ниже.','Төмендегі болжамдарды нақтылаңыз.','Refine the assumptions below.'],
+  assumptions:['Подробности в «Почему так?».','Толығырақ «Неліктен?» бөлімінде.','See “Why?” for details.'],
   agronomist:['Для этого случая метод расчёта не подходит: обратитесь к агроному.','Бұл жағдайға есеп әдісі жарамайды: агрономға жүгініңіз.','The calculation method does not fit this case: ask an agronomist.']};
 export function confidenceLine(c,lang) {
   const [icon,...text]=LEVEL[c.level],i={ru:0,kz:1,en:2}[lang]??0;
@@ -38,6 +40,7 @@ export function assumptions(row,field,r,lang) {
   const stages=field.stages?.length?field.stages.reduce((a,b)=>a+b,0):null;
   if(stages&&row.payload.stage_days==null)lines.push(tr(lang,`Календарь стадий взят из каталога (${stages} дн.); уточните даты посадки.`,`Кезеңдер күнтізбесі каталогтан алынды (${stages} күн); егу күнін нақтылаңыз.`,`The stage calendar comes from the catalog (${stages} days); refine the planting date.`));
   lines.push(tr(lang,`Почва: ${esc(t(lang,'balance_soil_'+field.soil))}, доступная вода ${fmt(r.taw??0)} мм в слое корней.`,`Топырақ: ${esc(t(lang,'balance_soil_'+field.soil))}, тамыр қабатындағы қолжетімді су ${fmt(r.taw??0)} мм.`,`Soil: ${esc(t(lang,'balance_soil_'+field.soil))}, available water ${fmt(r.taw??0)} mm in the root layer.`));
+  if(row.payload.soil_estimated)lines.push(tr(lang,'Тип почвы не указан. Для рабочего баланса принят суглинок.','Топырақ түрі көрсетілмеген. Баланс үшін саздақ алынды.','Soil type was skipped. The running balance uses loam.'));
   if(!field.saline||(field.water_ec==null&&field.soil_ec==null))lines.push(tr(lang,'Засоление не учитывается (анализов нет).','Тұздану ескерілмейді (талдау жоқ).','Salinity is not included (no analysis).'));
   lines.push(tr(lang,`КПД полива ${fmt(m[1]*100)}% и порог технологии ${fmt(m[0])} мм: выбор проекта.`,`Суару ПӘК-і ${fmt(m[1]*100)}% және технология шегі ${fmt(m[0])} мм: жоба таңдауы.`,`Irrigation efficiency ${fmt(m[1]*100)}% and technology threshold ${fmt(m[0])} mm are project choices.`));
   lines.push(tr(lang,'Дождь меньше 5 мм не учитывается, иначе 75%: правило проекта.','5 мм-ден аз жауын ескерілмейді, әйтпесе 75%: жоба ережесі.','Rain under 5 mm is ignored, otherwise 75%: a project rule.'));

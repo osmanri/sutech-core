@@ -26,8 +26,8 @@ const reportBack=(lang,id)=>[button(tr(lang,'‹ К расчёту','‹ Есе�
 function fieldButtons(row,lang){
  const result=currentResult(row);
  return keyboard([
-  ...(result.gross_m3>0?[[button(tr(lang,'Отметить полив','Суаруды белгілеу','Record watering'),`water:${row.id}`)]]:[]),
   ...(result.status!=='unsupported'&&parseField(row.payload).crop!=='rice'?[[button(tr(lang,'Записать влажность почвы','Топырақ ылғалын енгізу','Report soil moisture'),`soil:${row.id}`)]]:[]),
+  ...(result.status!=='unsupported'?[[button(tr(lang,'Отметить полив','Суаруды белгілеу','Record watering'),`water:${row.id}`)]]:[]),
   [button(tr(lang,'Почему так?','Неліктен?','Why?'),`explain:${row.id}`),button(tr(lang,'Обновить','Жаңарту','Refresh'),`field:${row.id}`)],
   [button(tr(lang,'Действия с полем','Алқап әрекеттері','Field actions'),`field-options:${row.id}`)],
   [button(t(lang,'btn_fields'),'fields')]

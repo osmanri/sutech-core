@@ -17,6 +17,8 @@ test('planting date: ISO, dotted, no year (never in the future), days; bad dates
   for(const bad of ['31.02.2026','2026-08-01','32.01','abc','-3'])assert.throws(()=>plantingDays(bad,now),bad);
   assert.equal(accept('day_of_growth','01.06.2026',{crop:'cotton'},now).day_of_growth,30);
   assert.throws(()=>accept('day_of_growth','01.01.2020',{crop:'cotton'},now));    // longer than the season
+  assert.deepEqual(accept('soil_type','unknown',{}),{soil_type:'loam',soil_estimated:true});
+  assert.deepEqual(accept('moisture_condition','unknown',{}),{moisture_condition:'normal',moisture_estimated:true});
   assert.deepEqual(steps({crop:'cotton'}),['crop','area','location','day_of_growth','irrigation_type','field_type','confirm']);
   assert.ok(steps({crop:'other'}).includes('custom'));
 });
@@ -53,11 +55,15 @@ test('home opens the short setup, which requires a field type and applies the se
   assert.ok(!buttons().some(b=>b.callback_data?.endsWith(':calculate')));
   await press(':open');
   const t=last().text;assert.match(t,/7\/7/);assert.match(t,/We assumed/);assert.match(t,/Soil: Loam/);assert.match(t,/Salinity: not included/);
+  assert.ok(!buttons().some(b=>b.callback_data?.endsWith('refine:pump')));
+  await press(':advanced');assert.ok(buttons().some(b=>b.callback_data?.endsWith('refine:pump')));
+  await press(':advanced');
   await press('refine:soil_type');assert.match(last().text,/Refinement/);assert.match(last().text,/rough test/i);
   await press(':clay');assert.match(last().text,/Soil: Clay/);assert.match(last().text,/7\/7/);
   await press(':calculate');
   const fields=await list(id,'field');assert.equal(fields.length,1);
   const p=fields[0].payload;assert.equal(p.soil_type,'clay');assert.equal(p.moisture_condition,'normal');assert.equal(p.field_type,'open');assert.equal(p.is_saline,'no');
+  assert.equal(p.soil_estimated,false);assert.equal(p.moisture_estimated,true);
   assert.ok(Math.abs(p.day_of_growth-60)<=1);assert.equal(p.power_price??null,null);
 });
 
@@ -105,7 +111,7 @@ test('the chat reproduces the reference wheat calculation and records an actual 
   const id=9603,u=await user(id,'ru');u.languageChosen=true;await saveUser(id,u);
   const {last,press,say}=chat(id);
   await say('/plan');await press(':wheat');await say('10 соток');await say('47.14 51.88');
-  await say('60');await press(':drip');await press(':open');await press('refine:moisture_condition');await press(':dry');
+  await say('60');await press(':drip');await press(':open');await press('refine:soil_type');await press(':loam');await press('refine:moisture_condition');await press(':dry');
   await press(':calculate');
   const [field]=await list(id,'field');
   const expected=(1250*(0.25-0.10)*0.55+1.15*5)*10*0.1/0.9;
