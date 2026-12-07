@@ -44,6 +44,7 @@ jobs:
           git config user.email "noreply@github.com"
           git checkout -b live-bot-backup
           git add serverless/tgcloud
+          python3 serverless/check-staged-secrets.py   # never push the live code if it contains a value from BOT_ENV
           git commit -m "Backup: code that is live on the bot differs from main ($(date -u +%F))"
           git push -f origin live-bot-backup
           echo "Saved to the branch live-bot-backup. Review and merge it into main."
