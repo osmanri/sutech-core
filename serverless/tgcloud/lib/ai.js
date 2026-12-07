@@ -1,5 +1,5 @@
 import {fetch,api} from 'sdk';
-import {get,putGuarded,list,lock,unlock,setting,reserveAI,user,saveUser,ownerState,nonce} from './store.js';
+import {get,putGuarded,list,lock,unlock,setting,reserveAI,releaseAI,user,saveUser,ownerState,nonce} from './store.js';
 import {inScope} from './scope.js';
 import {PROMPTS} from './knowledge.js';
 import {screen,aiKeys} from './ui.js';
@@ -54,7 +54,7 @@ export async function generate(id,text,lang,image=null,deep=false,expectedEpoch=
   let model=await setting(deep?'gemini_deep_model':'gemini_model');
   if(session?.model!==model)history=[];
   if(image)imageMime(image);
-  await reserveAI(id);
+  const ticket=await reserveAI(id);
   // A greeting must not consume the user's selected next-question deep mode.
   if(u.aiDeep){u.aiDeep=false;await saveUser(id,u);}
   await screen(id,esc(a(lang,image?'working':'thinking')),aiKeys(lang),generation);
@@ -68,7 +68,8 @@ export async function generate(id,text,lang,image=null,deep=false,expectedEpoch=
   catch(e){
    // One explicit transient failure can be retried. Unknown network failures,
    // expired responses, auth and quota errors must not start another request.
-   if(![500,502,503,504,...(deep?[400,404]:[])].includes(e.httpStatus))throw e;
+   // No answer reached the farmer, so the reservation is given back to the daily limit.
+   if(![500,502,503,504,...(deep?[400,404]:[])].includes(e.httpStatus)){await releaseAI(ticket).catch(()=>{});throw e;}
    if((await user(id)).generation!==generation)return {cancelled:true};
    if(Date.now()>=deadline)throw new Error('unavailable');
    if(deep){model=await setting('gemini_model');history=image?[]:session?.model===model?session.history:[];reply=await providerReply({key,model,text,lang,history,image,deep:false,evidence});reply.answer=a(lang,'deep_fallback')+'\n\n'+reply.answer;}

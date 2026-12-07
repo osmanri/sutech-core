@@ -97,13 +97,15 @@ export async function navigateUser(id,mode,expectedEpoch=null) {
   const next=decode(result.rows[0]);if(!next||next.epoch!==u.epoch)throw new Error('stale');return next;
 }
 export async function setting(name) {return (await get(`config:${name}`,0))?.value;}
+// A request the provider failed to answer is not charged to the farmer's daily limit.
+export async function releaseAI(ticket) {if(ticket)await db.run('DELETE FROM ai_usage_v2 WHERE id=:id',{':id':ticket});}
 export async function reserveAI(id) {
   const time=now(),r=await db.run(`INSERT INTO ai_usage_v2(id,owner,created)
     SELECT :id,:owner,:time WHERE (SELECT COUNT(*) FROM ai_usage_v2 WHERE owner=:owner AND created>:since)<20
     AND (SELECT COUNT(*) FROM ai_usage_v2 WHERE created>:since)<450
     AND NOT EXISTS(SELECT 1 FROM ai_usage_v2 WHERE owner=:owner AND created>:cooldown) RETURNING id`,{
       ':id':nonce(),':owner':ownerId(id),':time':time,':since':time-86400000,':cooldown':time-3000});
-  if(r.rows?.length)return true;
+  if(r.rows?.length)return r.rows[0].id;  // the reservation id, so a failed provider call can be given back
   const count=await db.get('SELECT COUNT(*) AS n FROM ai_usage_v2 WHERE owner=:owner AND created>:since',{':owner':id,':since':time-86400000});
   throw new Error(count.n>=20?'daily_limit':'cooldown');
 }

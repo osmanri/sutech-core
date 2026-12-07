@@ -15,7 +15,7 @@ test('a decimal comma inside one coordinate still works',()=>{
   assert.equal(v.latitude,47.5);assert.equal(v.longitude,51.25);
 });
 
-import {setFetch,liveMessages} from 'sdk';
+import {setFetch,liveMessages,db} from 'sdk';
 import {user,saveUser,put} from '../tgcloud/lib/store.js';
 import {calculateField,ownedField} from '../tgcloud/lib/fields.js';
 import {callback} from '../tgcloud/lib/bot.js';
@@ -93,4 +93,14 @@ test('first /start explains the bot in one line per language and has no pointles
   const m=visible(id).at(-1);
   assert.match(m.text,/Расчёт полива для вашего поля/);assert.match(m.text,/Choose a language/);
   assert.doesNotMatch(JSON.stringify(m.reply_markup??m),/"home"/);
+});
+
+import {reserveAI,releaseAI} from '../tgcloud/lib/store.js';
+test('an AI request the provider failed to answer is given back to the daily limit',async()=>{
+  for(let i=0;i<19;i++)await db.run('INSERT INTO ai_usage_v2 VALUES(:id,:owner,:time)',{':id':`ux-quota-${i}`,':owner':9606,':time':Date.now()-10000-i});
+  const ticket=await reserveAI(9606);assert.ok(ticket);   // the 20th and last request of the day
+  await releaseAI(ticket);
+  await new Promise(r=>setTimeout(r,3100));   // past the 3 s cooldown
+  assert.ok(await reserveAI(9606),'the released slot can be used again');
+  await new Promise(r=>setTimeout(r,3100));await assert.rejects(()=>reserveAI(9606),/daily_limit/);
 });
