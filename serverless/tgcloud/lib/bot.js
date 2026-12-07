@@ -251,10 +251,21 @@ export async function message(m,ctx) {
   try{
    const row=await ownedField(id,u.water.id);
    if(currentResult(row).status==='unsupported'){u=await navigate(id,'home',u.epoch);return screen(id,report(row,u.lang),fieldButtons(row,u.lang),u.generation);}
-   const f=await waterField(id,u.water.id,appliedWaterM3(text),u.water.expected,u.water.revision,u.epoch);u=await navigate(id,'home',u.epoch);return screen(id,report(f,u.lang),fieldButtons(f,u.lang),u.generation);
+   const volume=appliedWaterM3(text);let f;
+   try{f=await waterField(id,u.water.id,volume,u.water.expected,u.water.revision,u.epoch);}
+   catch(e){
+    // The balance moved (forecast refresh, new day) between the tap and the typed volume. The farmer has already watered,
+    // so record the volume on the current state once instead of dropping it; the update receipt still blocks redelivery.
+    if(e.message!=='balance_changed')throw e;
+    const now=await ownedField(id,u.water.id);f=await waterField(id,u.water.id,volume,now.deficit,now.revision,u.epoch);
+   }
+   u=await navigate(id,'home',u.epoch);return screen(id,report(f,u.lang),fieldButtons(f,u.lang),u.generation);
   }catch(e){
    if(e.message==='unsupported'){const row=await ownedField(id,u.water.id);u=await navigate(id,'home',u.epoch);return screen(id,report(row,u.lang),fieldButtons(row,u.lang),u.generation);}
-   return screen(id,e.message==='balance_changed'?tr(u.lang,'Баланс изменился. Откройте поле снова.','Баланс өзгерді. Алқапты қайта ашыңыз.','The balance changed. Reopen the field.'):appliedWaterPrompt(u.lang),keyboard([back(u.lang)]));
+   const note=e.message==='balance_changed'?tr(u.lang,'Баланс изменился. Откройте поле снова.','Баланс өзгерді. Алқапты қайта ашыңыз.','The balance changed. Reopen the field.')
+    :e.message==='volume_implausible'?tr(u.lang,'Это слишком много воды для одного полива на этом поле. Проверьте единицы: 200 л или 0,2 м³ (число без единицы считается кубометрами).','Бұл осы алқапқа бір суаруға тым көп су. Өлшемді тексеріңіз: 200 л немесе 0,2 м³ (өлшемсіз сан текше метр болып саналады).','That is too much water for one watering on this field. Check the unit: 200 L or 0.2 m³ (a number without a unit means cubic metres).')
+    :e.message==='busy'?tr(u.lang,'Поле занято, попробуйте ещё раз через несколько секунд.','Алқап бос емес, бірнеше секундтан кейін қайталаңыз.','The field is busy, try again in a few seconds.'):appliedWaterPrompt(u.lang);
+   return screen(id,note,keyboard([back(u.lang)]));
   }
  }
  if(u.mode!=='ai'){

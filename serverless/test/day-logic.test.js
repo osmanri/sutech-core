@@ -76,6 +76,26 @@ test('a day without provider data is reported as a gap and only its logged actio
   }finally{home();}
 });
 
+test('the missing-weather warning survives later refreshes until a soil check',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(815,p);
+  travel(2);try{
+    serve({'-2':[6,0],'-1':[null,null],0:[6,0]});const r=await refresh(815,a.id);
+    assert.equal(r.gap_days,1);
+    serve({'-2':[6,0],'-1':[null,null],0:[7,0]});     // forecast changed: recompute runs again, closes no new day
+    const again=await refresh(815,a.id);
+    assert.equal(again.gap_days,1,'the warning must not vanish');
+    const c=await checkMoisture(815,a.id,'normal');
+    assert.equal(c.gap_days,0,'a soil check clears it');
+  }finally{home();}
+});
+
+test('an implausible watering volume is refused and not recorded',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(816,p);
+  await assert.rejects(waterField(816,a.id,100000,a.deficit,a.revision),/volume_implausible/);
+  const again=await refresh(816,a.id);
+  assert.equal(again.deficit,a.deficit);assert.equal((again.events??[]).length,0);
+});
+
 test('legacy rows migrate: past last_day is accepted as closed, today is rebuilt from its start state',async()=>{
   const p={...base(),planting:undefined};delete p.planting;
   const f=parseField(p),res=calculate(f,5,0);

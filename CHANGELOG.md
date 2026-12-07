@@ -2,6 +2,7 @@
 
 ## Unreleased, 7 December
 
+- Bot: the missing-weather warning now stays until the farmer's soil check instead of vanishing on the next refresh; a watering volume that is more than three times the root zone's available water is refused with a unit hint (a bare number means cubic metres); a typed watering volume is no longer lost when the balance refreshed between the tap and the entry. Audit notes: `docs/autopilot/BOT_AUDIT.md`.
 - Pump firmware enables the 4 s hardware watchdog and shortens the Serial timeout to 50 ms so an unfinished command line cannot delay the pump cutoff. Tested on a computer only; not built for AVR or run on a board.
 - The research study now runs the current engine (`fao56.10`, drip initial Kc x wetted fraction). Water saving at equal yield is 19–31 % instead of 15–28 % (drip: cotton 31 %, maize 20 %; furrow unchanged). The earlier `fao56.6` tables are kept in `research/results/fao56.6/` and reproduce with `SUTECH_STUDY_WETTED_FRACTION=off`. README, paper draft, evidence notes and jury answers use the new figures. These are model estimates, not field measurements.
 

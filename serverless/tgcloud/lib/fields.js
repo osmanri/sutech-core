@@ -69,7 +69,10 @@ function recompute(row,w) {
   }
   const today=stepDay(row,w.day,d,w),{history,...forecast}=w;void history;
   row.result=today.result;row.deficit=today.end;row.last_day=w.day;row.weather=forecast;
-  row.payload.day_of_growth=diffDays(w.day,row.planting);row.gap_days=gaps;row.version=VERSION;
+  row.payload.day_of_growth=diffDays(w.day,row.planting);
+  // Days without provider data stay a warning until the farmer's soil check replaces the estimate:
+  // a later refresh closes no new days and must not reset the warning to zero.
+  row.gaps_open=(row.gaps_open??0)+gaps;row.gap_days=row.gaps_open;row.version=VERSION;
 }
 const PHYSICAL=['crop','soil_type','irrigation_type','water_ec','soil_ec','custom_kc','custom_root_depth','custom_p','stage_days'];
 const COSTS=['power_price','pump_power_kw','pump_productivity_m3h'];
@@ -149,6 +152,9 @@ export async function waterField(id,fieldId,applied,expected,revision=null,expec
     if(Math.abs(row.deficit-expected)>1e-8||(revision!==null&&row.revision!==revision))throw new Error('balance_changed');
     migrate(row,row.last_day);
     const f=parseField(row.payload),before=row.deficit,net_mm=applied*METHODS[f.method][1]/(10*f.area_ha);
+    // A bare number means m3: 200 typed for litres would zero the deficit for days. More than three times the root zone's
+    // total available water in one watering is not a real dose, so ask the farmer to check the unit instead of recording it.
+    const taw=currentResult(row).taw;if(taw&&net_mm>3*taw)throw new Error('volume_implausible');
     row.events=[...(row.events??[]),{time:Date.now(),day:row.last_day,applied_m3:applied,net_mm,before}].slice(-365);
     row.deficit=stepDay(row,row.last_day,row.closed_deficit,row.weather).end;row.events.at(-1).after=row.deficit;row.revision++;
     await putGuarded(`field:${fieldId}`,id,'field',row,{lease:[guard,token],epoch,existing:true});return row;
@@ -166,6 +172,7 @@ export async function checkMoisture(id,fieldId,level,revision=null,expectedEpoch
     const base=currentResult(row),before=row.deficit,value_mm=Math.min(base.taw,SOIL_LEVELS[level]*base.raw);
     row.checks=[...(row.checks??[]),{time:Date.now(),day:row.last_day,level,value_mm,before}].slice(-365);
     row.deficit=stepDay(row,row.last_day,row.closed_deficit,row.weather).end;row.checks.at(-1).after=row.deficit;row.revision++;
+    row.gaps_open=0;row.gap_days=0;  // the observed level replaces the estimate that missed days had distorted
     await putGuarded(`field:${fieldId}`,id,'field',row,{lease:[guard,token],epoch,existing:true});return row;
   } finally {await unlock(guard,token);}
 }
