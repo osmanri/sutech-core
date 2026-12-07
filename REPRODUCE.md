@@ -32,5 +32,6 @@ measurement. The pot experiment (`experiment/PROTOCOL.md`) and a field pilot are
 
 **The engine itself.** `bot/water_balance.py` (Python reference) and `serverless/tgcloud/lib/balance.js` (live bot and the
 website demo) must give the same numbers: 1 425 Python reference scenarios are checked in JavaScript on every change, and
-5 000 random fields are checked against an independent re-derivation of the FAO-56 equations
-(`serverless/test/independent-audit.test.js`). Coefficients and their sources: `docs/COEFFICIENT_CHECK.md`, `docs/METHOD.md`.
+5 000 random fields are checked against a re-derivation of the FAO-56 equations
+(`serverless/test/independent-audit.test.js`; it shares the coefficient tables with the engine, so it catches
+transcription errors in formulas, not wrong coefficients; see `docs/LIMITATIONS.md`). Coefficients and their sources: `docs/COEFFICIENT_CHECK.md`, `docs/METHOD.md`.

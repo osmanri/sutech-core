@@ -56,7 +56,7 @@ The figures above are computed with the live `fao56.10` engine (initial Kc corre
 
 - Penman–Monteith ET₀ (`bot/et0.py`) reproduces FAO-56 Example 18 (Brussels, 6 July): 3.88 mm/day against a reference of about 3.9. Intermediate values are confirmed by an independent source; the final figure has been checked against the example text; this validates one reference calculation. See [docs/audits/VALIDATION.md](docs/audits/VALIDATION.md).
 - The seasonal water balance closes to 10⁻¹² mm over all 500 simulation runs.
-- The Python and JavaScript engines agree on 1,425 reference scenarios.
+- The Python and JavaScript engines agree on 1,425 reference scenarios. This checks "JS = Python", not "calculation = reality": the tests take the coefficient tables from the code itself, and their comparison with FAO-56 (`docs/COEFFICIENT_CHECK.md`) has not yet been confirmed by an agronomist. All limitations in one place: [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russian).
 
 ## Bench experiment
 
