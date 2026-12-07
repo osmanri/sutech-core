@@ -36,6 +36,8 @@ export async function putGuarded(id,owner,kind,value,{lease=null,parentLease=nul
     ':lifecycle':`lifecycle:${owner}`,':epoch':epoch,':existing':existing?1:0});
   if(!result.rows?.length)throw new Error(generation===null?'busy':'stale');
 }
+// Deleting a field must also delete the saved reports of that field: they hold its coordinates and weather.
+export async function removeFieldReports(owner,fieldId) {await db.run("DELETE FROM records WHERE owner=:owner AND kind='report' AND json_extract(body,'$.field_id')=:field",{':owner':ownerId(owner),':field':fieldId});}
 export async function remove(id,owner,kind) {await db.run('DELETE FROM records WHERE id=:id AND owner=:owner AND kind=:kind',{':id':id,':owner':owner,':kind':kind});}
 export function nonce() {return `${now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;}
 export async function lock(id,seconds=60) {

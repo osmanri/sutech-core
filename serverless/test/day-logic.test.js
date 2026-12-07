@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setFetch} from 'sdk';
-import {put,get} from '../tgcloud/lib/store.js';
+import {put,get,list,remove,removeFieldReports} from '../tgcloud/lib/store.js';
 import {calculateField,refresh,waterField,checkMoisture,ownedField,currentResult} from '../tgcloud/lib/fields.js';
 import {calculate,parseField} from '../tgcloud/lib/balance.js';
 import {validateWeather} from '../tgcloud/lib/weather.js';
@@ -94,6 +94,23 @@ test('an implausible watering volume is refused and not recorded',async()=>{
   await assert.rejects(waterField(816,a.id,100000,a.deficit,a.revision),/volume_implausible/);
   const again=await refresh(816,a.id);
   assert.equal(again.deficit,a.deficit);assert.equal((again.events??[]).length,0);
+});
+
+test('deleting a field removes its saved reports (they hold coordinates and weather)',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(817,p);const other=await calculateField(817,base());
+  assert.ok((await list(817,'report',50)).filter(r=>r.field_id===a.id).length>=1);
+  await remove(`field:${a.id}`,817,'field');await removeFieldReports(817,a.id);
+  const left=await list(817,'report',50);
+  assert.equal(left.filter(r=>r.field_id===a.id).length,0);
+  assert.ok(left.some(r=>r.field_id===other.id),'other fields keep their reports');
+});
+
+test('the 101st field is refused instead of creating a duplicate later',async()=>{
+  serve({0:[6,0]});
+  for(let i=0;i<100;i++)await calculateField(819,base());
+  await assert.rejects(()=>calculateField(819,base()),/too_many_fields/);
+  const first=(await list(819,'field',100))[0];await calculateField(819,first.payload);  // an existing field still opens
+  assert.equal((await list(819,'field',100)).length,100);
 });
 
 test('legacy rows migrate: past last_day is accepted as closed, today is rebuilt from its start state',async()=>{

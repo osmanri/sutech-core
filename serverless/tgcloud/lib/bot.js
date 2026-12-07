@@ -1,5 +1,5 @@
 import {api,db,InputFile} from 'sdk';
-import {user,saveUser,get,putGuarded,list,remove,ownerId,eraseUserData} from './store.js';
+import {user,saveUser,get,putGuarded,list,remove,removeFieldReports,ownerId,eraseUserData} from './store.js';
 import {tr,t,a,esc,volume,fmt,language} from './i18n.js';
 import {STRINGS,AI_STRINGS} from './copy.js';
 import {screen,navigate,home,homeKeys,languages,aiKeys,button,keyboard,back,ignoreDelete,APP_URL} from './ui.js';
@@ -57,7 +57,7 @@ export async function deliverCalculation(id,payload,expectedEpoch=null) {
  } catch(e) {
   if(e.message==='stale')return {ok:false,bot_replied:true,cancelled:true};
   const recoverable=e.message==='weather'||e.message==='busy';
-  await screen(id,recoverable?tr(u.lang,'Сейчас не удалось получить погоду. Ввод сохранён — можно повторить.','Ауа райын алу мүмкін болмады. Енгізілген деректер сақталды — қайталауға болады.','Weather is unavailable. Your inputs are saved; you can retry.'):tr(u.lang,'Проверьте параметры участка: культуру, возраст, площадь и координаты.','Алқап параметрлерін тексеріңіз: дақыл, жас, аудан және координаттар.','Check the crop, age, area and coordinates.'),keyboard([[button(tr(u.lang,'Повторить','Қайталау','Retry'),'retry')],back(u.lang)]),generation);
+  await screen(id,recoverable?tr(u.lang,'Сейчас не удалось получить погоду. Ввод сохранён — можно повторить.','Ауа райын алу мүмкін болмады. Енгізілген деректер сақталды — қайталауға болады.','Weather is unavailable. Your inputs are saved; you can retry.'):e.message==='too_many_fields'?tr(u.lang,'Достигнут предел в 100 полей. Удалите ненужные поля и повторите.','100 алқап шегіне жетті. Қажетсіздерін жойып, қайталаңыз.','The limit of 100 fields is reached. Delete fields you no longer need and try again.'):tr(u.lang,'Проверьте параметры участка: культуру, возраст, площадь и координаты.','Алқап параметрлерін тексеріңіз: дақыл, жас, аудан және координаттар.','Check the crop, age, area and coordinates.'),keyboard([[button(tr(u.lang,'Повторить','Қайталау','Retry'),'retry')],back(u.lang)]),generation);
   return {ok:false,bot_replied:true,recoverable};
  }
 }
@@ -169,7 +169,7 @@ export async function action(id,data,expectedEpoch=null) {
  if(['field','explain','water','delete','confirmdelete','export'].includes(type)){
   const row=type==='field'?await refresh(id,value,null,null,u.epoch):['explain','water'].includes(type)?await refresh(id,value,null,null,u.epoch).catch(()=>ownedField(id,value)):await ownedField(id,value);  // explain and water use today's state when weather is reachable, else the saved row
   if(type==='delete')return show(tr(lang,'Удалить это поле?','Бұл алқап жойылсын ба?','Delete this field?'),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));
-  if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');return fieldsScreen(id,lang,0,u.generation);}
+  if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');await removeFieldReports(id,row.id);return fieldsScreen(id,lang,0,u.generation);}
   if(type==='water'){
    if(currentResult(row).status==='unsupported')return show(report(row,lang),fieldButtons(row,lang));
    u.mode='water';u.water={id:row.id,expected:row.deficit,revision:row.revision};await saveUser(id,u);

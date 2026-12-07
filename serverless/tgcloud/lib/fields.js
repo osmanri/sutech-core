@@ -120,6 +120,8 @@ export async function calculateField(id,payload,expectedEpoch=null) {
       }
       const row=await refresh(id,existing.id,w,[guard,token],epoch);row.submit='existing';return row;
     }
+    // Lookups read at most 100 fields: past that a repeated submit would not find its field and would create a duplicate.
+    if((await list(id,'field',100)).length>=100)throw new Error('too_many_fields');
     const row=freshRow(Date.now()*100+Math.floor(Math.random()*100),key,clean,w,parsed);row.submit='new';
     const fence={lease:[guard,token],epoch};
     await putGuarded(`field:${row.id}`,id,'field',row,fence);
