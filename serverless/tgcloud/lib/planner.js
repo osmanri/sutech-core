@@ -33,7 +33,7 @@ export function plantingDays(raw,now=Date.now()) {
  let t=Date.UTC(y,mo-1,d);if(new Date(t).getUTCMonth()!==mo-1)throw new Error('invalid');
  if(!m&&!r[3]&&t>now)t=Date.UTC(y-1,mo-1,d);   // 15.05 typed in January means last year
  const days=Math.floor((Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-t)/86400000);
- if(days<0)throw new Error('invalid');return days;
+ if(days<0)throw new Error('date_future');return days;
 }
 export function accept(key,raw,values,now=Date.now()) {
  if(ENUMS[key]){if(!ENUMS[key].includes(raw))throw new Error('invalid');return {[key]:raw};}
@@ -45,7 +45,9 @@ export function accept(key,raw,values,now=Date.now()) {
    if(!stageDays||i<0)throw new Error('invalid');
    return {[key]:stageDays.slice(0,i).reduce((a,b)=>a+b,0)+Math.ceil(stageDays[i]/2),growth_estimated:true};
   }
-  const day=plantingDays(raw,now);if(!Number.isInteger(day)||(stageDays&&day>stageDays.reduce((a,b)=>a+b,0)))throw new Error('invalid');return {[key]:day,growth_estimated:false};
+  const day=plantingDays(raw,now);if(!Number.isInteger(day))throw new Error('invalid');
+  if(stageDays&&day>stageDays.reduce((a,b)=>a+b,0))throw new Error('date_too_old');
+  return {[key]:day,growth_estimated:false};
  }
  if(key==='field_type'){
   if(!Object.hasOwn(FIELD_LABELS,raw))throw new Error('invalid');
@@ -74,7 +76,10 @@ export async function planScreen(id,error=false,areaAsk=null) {
  const stagePicker=key==='day_of_growth'&&Object.hasOwn(CROPS,d.values.crop);
  if(stagePicker)text+='\n\n'+esc(q(lang,'stage_pick'));
  if(key==='soil_type')text+='\n\n'+esc(q(lang,'soil_type_hint'));
- if(error)text+='\n\n'+esc(phrase(lang,'invalid'));
+ const season=Object.hasOwn(CROPS,d.values.crop)?CROPS[d.values.crop][4].reduce((a,b)=>a+b,0):null;
+ if(error==='date_future')text+='\n\n'+esc(tr(lang,'Эта дата ещё не наступила. Укажите дату посадки в прошлом.','Бұл күн әлі келген жоқ. Өткен отырғызу күнін көрсетіңіз.','That date is in the future. Enter a planting date in the past.'));
+ else if(error==='date_too_old')text+='\n\n'+esc(tr(lang,`Это раньше, чем длится сезон этой культуры (${season} дн.): сезон уже закончился. Проверьте год или выберите стадию кнопкой.`,`Бұл осы дақыл маусымынан (${season} күн) ерте: маусым аяқталды. Жылды тексеріңіз немесе кезеңді батырмамен таңдаңыз.`,`That is longer ago than this crop's season (${season} days), so the season is over. Check the year or pick the stage with a button.`));
+ else if(error)text+='\n\n'+esc(phrase(lang,'invalid'));
  if(areaAsk)text+='\n\n<b>'+esc(tr(lang,`${areaAsk} — это сотки, гектары или квадратные метры?`,`${areaAsk} — сотық па, гектар ма, әлде шаршы метр ме?`,`Is ${areaAsk} sotkas, hectares or square metres?`))+'</b>';
  if(key==='confirm'){
   const v=d.values;
@@ -116,6 +121,6 @@ export async function planInput(id,raw,expected=null,expectedEpoch=null) {
   if(d.refine)d.refine=null;else d.step++;
   await saveUser(id,u);await planScreen(id);
  }
- catch{await planScreen(id,true);}
+ catch(e){await planScreen(id,['date_future','date_too_old'].includes(e.message)?e.message:true);}
  return null;
 }

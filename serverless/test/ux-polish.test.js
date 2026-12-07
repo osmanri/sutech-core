@@ -78,3 +78,11 @@ test('the field card keeps daily actions; delete, export and expert mode sit in 
   assert.match(settings.text,/Settings of the field/);
   assert.match(JSON.stringify(settings.reply_markup??settings),new RegExp(`delete:${row.id}`));
 });
+
+import {plantingDays} from '../tgcloud/lib/planner.js';
+test('planting date errors say what is wrong',()=>{
+  const now=Date.UTC(2026,6,1);
+  assert.throws(()=>plantingDays('2026-08-01',now),/date_future/);
+  assert.throws(()=>accept('day_of_growth','2020-05-01',{crop:'cotton'},now),/date_too_old/);
+  assert.equal(accept('day_of_growth','2026-05-01',{crop:'cotton'},now).day_of_growth,61);
+});
