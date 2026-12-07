@@ -173,6 +173,10 @@ export async function checkMoisture(id,fieldId,level,revision=null,expectedEpoch
     if(revision!==null&&row.revision!==revision)throw new Error('balance_changed');
     const f=parseField(row.payload);if(f.crop==='rice')throw new Error('not_applicable');
     migrate(row,row.last_day);
+    // A re-delivered or double-tapped check (same level, same day, within 10 minutes) is a duplicate: replaying it after a
+    // watering logged in between would wrongly reset the balance to the old level.
+    const dup=(row.checks??[]).some(c=>c.level===level&&c.day===row.last_day&&Date.now()-c.time<600000);
+    if(dup)return row;
     const base=currentResult(row),before=row.deficit,value_mm=Math.min(base.taw,SOIL_LEVELS[level]*base.raw);
     row.checks=[...(row.checks??[]),{time:Date.now(),day:row.last_day,level,value_mm,before}].slice(-365);
     row.deficit=stepDay(row,row.last_day,row.closed_deficit,row.weather).end;row.checks.at(-1).after=row.deficit;row.revision++;

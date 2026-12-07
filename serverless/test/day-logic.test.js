@@ -113,6 +113,14 @@ test('the 101st field is refused instead of creating a duplicate later',async()=
   assert.equal((await list(819,'field',100)).length,100);
 });
 
+test('a repeated soil check does not undo a watering logged after the first one',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(822,p);
+  const c=await checkMoisture(822,a.id,'dry');
+  const w=await waterField(822,a.id,50,c.deficit,c.revision);
+  const again=await checkMoisture(822,a.id,'dry');          // the same tap delivered again
+  assert.equal(again.deficit,w.deficit);assert.equal(again.checks.length,1);
+});
+
 test('legacy rows migrate: past last_day is accepted as closed, today is rebuilt from its start state',async()=>{
   const p={...base(),planting:undefined};delete p.planting;
   const f=parseField(p),res=calculate(f,5,0);
