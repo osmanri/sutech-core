@@ -8,6 +8,8 @@ int fake_analog[3] = {400, 300, 0};  // water level ~60 %, soil ~41 %
 int fake_output[20] = {};
 unsigned long fake_output_changed_at[20] = {};
 FakeSerial Serial;
+int fake_wdt_timeout = 0;
+unsigned long fake_wdt_resets = 0;
 FakeEEPROM EEPROM;
 #include "../arduino_relay_pump/arduino_relay_pump.ino"
 
@@ -37,6 +39,13 @@ int main() {
   CHECK(PCICR & _BV(PCIE1));
   CHECK(PCMSK1 & _BV(PCINT10));
   CHECK(fake_output[RELAY_PIN] == RELAY_INACTIVE);
+
+  // Watchdog is on after setup, fed by every loop() pass, and a short serial timeout keeps the cutoff timely.
+  CHECK(fake_wdt_timeout == WATCHDOG_TIMEOUT);
+  CHECK(Serial.timeout_ms <= 100);
+  unsigned long fed = fake_wdt_resets;
+  tick(1);
+  CHECK(fake_wdt_resets == fed + 1);
 
   // Before calibration a volume dose is refused and FLOW reports NA.
   CHECK(has(cmd("WATER_ML:50"), "ERR:FLOW_NOT_CALIBRATED"));

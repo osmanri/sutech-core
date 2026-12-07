@@ -66,7 +66,9 @@ class FakeSerial {
  public:
   std::deque<std::string> in;
   std::string out;
+  long timeout_ms = 1000;
   void begin(long) {}
+  void setTimeout(long ms) { timeout_ms = ms; }
   explicit operator bool() const { return true; }
   int available() { return in.empty() ? 0 : 1; }
   String readStringUntil(char) { std::string l = in.front(); in.pop_front(); return String(l); }
@@ -81,6 +83,14 @@ class FakeSerial {
   void println() { out += "\n"; }
 };
 extern FakeSerial Serial;
+
+// Watchdog stand-ins (avr/wdt.h): the test counts calls.
+#define WDTO_4S 8
+extern int fake_wdt_timeout;
+extern unsigned long fake_wdt_resets;
+inline void wdt_enable(int t) { fake_wdt_timeout = t; }
+inline void wdt_disable() { fake_wdt_timeout = 0; }
+inline void wdt_reset() { fake_wdt_resets++; }
 
 class FakeEEPROM {
  public:
