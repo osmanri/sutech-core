@@ -83,7 +83,7 @@ export function firstDayNote(field,r,lang) {
 // The numbers behind the advice, labelled the way an agronomist reads them.
 export function detailsBlock(row,field,r,lang) {
   const stage=(STAGE[field.stage]??STAGE.custom)[{ru:0,kz:1,en:2}[lang]??0];
-  const L=[`<b>FAO-56</b>`,
+  const L=[`<b>${tr(lang,'Для агронома: числа FAO-56','Агрономға: FAO-56 сандары','For an agronomist: FAO-56 numbers')}</b>`,
     `${tr(lang,'Стадия','Кезең','Stage')}: ${stage} · ${tr(lang,'день','күн','day')} ${field.day} · ${tr(lang,'корни','тамыр','roots')} ${fmt(field.zr,2)} ${tr(lang,'м','м','m')}`,
     `${tr(lang,'Почва','Топырақ','Soil')}: ${esc(t(lang,'balance_soil_'+field.soil))}`,
     `ET₀: ${r1(r.et0)} ${MMD(lang)} · ${tr(lang,'осадки','жауын-шашын','rain')}: ${r1(r.rain)} ${MM(lang)}`,

@@ -211,9 +211,10 @@ export function report(row,lang,details=false) {
   if(r.salinity_yield_loss_pct!==null&&r.salinity_yield_loss_pct!==undefined)s+='\n\n'+tr(lang,`🧂 При солёности почвы ${fmt(field.soil_ec)} дСм/м ожидаемая потеря урожая от соли около ${fmt(r.salinity_yield_loss_pct)}% (FAO-56, табл. 23).`,`🧂 Топырақ тұздылығы ${fmt(field.soil_ec)} дСм/м болғанда тұздан өнім шамамен ${fmt(r.salinity_yield_loss_pct)}% кемиді (FAO-56, 23-кесте).`,`🧂 At a soil salinity of ${fmt(field.soil_ec)} dS/m the expected salt yield loss is about ${fmt(r.salinity_yield_loss_pct)}% (FAO-56, Table 23).`);
   if(field.saline)s+='\n\n'+tr(lang,'Засолённая почва: промывной режим определяет агроном.','Тұзданған топырақ: шаю режимін агроном анықтайды.','Saline soil: an agronomist must set the leaching regime.');
   if(details){
+    // Plain reasons first; the FAO-56 numbers follow for an agronomist.
+    s+='\n\n'+whyCard(row,field,r,lang);
     s+='\n\n'+detailsBlock(row,field,r,lang);
     s+='\n'+tr(lang,'Версия расчёта: ','Есеп нұсқасы: ','Calculation version: ')+VERSION;
-    s+='\n\n'+whyCard(row,field,r,lang);
   }
   return s;
 }
