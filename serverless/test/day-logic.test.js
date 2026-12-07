@@ -136,7 +136,7 @@ test('legacy rows migrate: past last_day is accepted as closed, today is rebuilt
 
 test('re-submitted field: changed soil restarts, changed pump keeps the balance, unchanged says so',async()=>{
   const p=base();serve({0:[6,0]});const a=await calculateField(807,p);
-  await waterField(807,a.id,5,a.deficit,a.revision);
+  const watered=await waterField(807,a.id,5,a.deficit,a.revision),net=watered.events.at(-1).net_mm;
   const same=await calculateField(807,{...p,moisture_condition:'dry'});
   assert.equal(same.submit,'existing');assert.equal(same.id,a.id);
   const pump=await calculateField(807,{...p,power_price:25,pump_power_kw:10,pump_productivity_m3h:30});
@@ -144,8 +144,9 @@ test('re-submitted field: changed soil restarts, changed pump keeps the balance,
   const reset=await calculateField(807,{...p,soil_type:'sand',irrigation_type:'furrow'});
   assert.equal(reset.submit,'reset');assert.equal(reset.id,a.id);
   assert.equal((await ownedField(807,a.id)).payload.soil_type,'sand');
-  assert.ok(Math.abs(reset.deficit-etcOf({...p,soil_type:'sand',irrigation_type:'furrow'},50,parseField({...p,soil_type:'sand',irrigation_type:'furrow'}).yesterday,6).deficit)<1e-9,
-    'the earlier watering is not replayed into the restarted balance');
+  // Today's watering really happened: it stays in the restarted balance, so the farmer is not told to water twice.
+  assert.ok(Math.abs(reset.deficit-Math.max(0,etcOf({...p,soil_type:'sand',irrigation_type:'furrow'},50,parseField({...p,soil_type:'sand',irrigation_type:'furrow'}).yesterday,6).deficit-net))<1e-9,
+    'the same-day watering is kept after a correction');
   void get;
 });
 

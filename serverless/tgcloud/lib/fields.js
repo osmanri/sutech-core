@@ -108,7 +108,8 @@ export async function calculateField(id,payload,expectedEpoch=null) {
             // The farmer corrected the field itself: start from the new inputs.
             if(existing.payload.expert)clean.expert=existing.payload.expert;
             const row=freshRow(existing.id,key,clean,w,parsed);
-            Object.assign(row,{events:existing.events??[],checks:existing.checks??[],reset_at:Date.now(),revision:(existing.revision??1)+1,submit:'reset'});
+            Object.assign(row,{events:existing.events??[],checks:existing.checks??[],reset_at:Date.parse(w.day+'T00:00:00Z')-(Number(w.utc_offset_seconds)||0)*1000,revision:(existing.revision??1)+1,submit:'reset'});
+            recompute(row,w);  // replay today's logged actions on the corrected field
             const fence={lease:[guard2,t2],parentLease:[guard,token],epoch};
             await putGuarded(`field:${row.id}`,id,'field',row,{...fence,existing:true});await saveCalculation(id,row,fence);return row;
           }
