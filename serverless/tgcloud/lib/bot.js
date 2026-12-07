@@ -61,6 +61,7 @@ export async function deliverCalculation(id,payload,expectedEpoch=null) {
  } catch(e) {
   if(e.message==='stale')return {ok:false,bot_replied:true,cancelled:true};
   const recoverable=e.message==='weather'||e.message==='busy';
+  if(!recoverable&&e.message!=='too_many_fields')console.error('calculation failed:',e?.name,e?.message);  // no inputs or ids: for support, not for profiling
   await screen(id,recoverable?tr(u.lang,'Сейчас не удалось получить погоду. Ввод сохранён — можно повторить.','Ауа райын алу мүмкін болмады. Енгізілген деректер сақталды — қайталауға болады.','Weather is unavailable. Your inputs are saved; you can retry.'):e.message==='too_many_fields'?tr(u.lang,'Достигнут предел в 100 полей. Удалите ненужные поля и повторите.','100 алқап шегіне жетті. Қажетсіздерін жойып, қайталаңыз.','The limit of 100 fields is reached. Delete fields you no longer need and try again.'):tr(u.lang,'Проверьте параметры участка: культуру, возраст, площадь и координаты.','Алқап параметрлерін тексеріңіз: дақыл, жас, аудан және координаттар.','Check the crop, age, area and coordinates.'),keyboard([recoverable?[button(tr(u.lang,'Повторить','Қайталау','Retry'),'retry')]:[button(tr(u.lang,'Ввести данные заново','Деректерді қайта енгізу','Enter the data again'),'plan')],back(u.lang)]),generation);  // retrying the same invalid data cannot help
   return {ok:false,bot_replied:true,recoverable};
  }
