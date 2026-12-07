@@ -104,3 +104,15 @@ test('an AI request the provider failed to answer is given back to the daily lim
   assert.ok(await reserveAI(9606),'the released slot can be used again');
   await new Promise(r=>setTimeout(r,3100));await assert.rejects(()=>reserveAI(9606),/daily_limit/);
 });
+
+import {stripMetadata} from '../tgcloud/lib/ai.js';
+test('photo metadata (EXIF with GPS) is removed before the AI sees the image',()=>{
+  const exif=[0xFF,0xE1,0x00,0x08,0x45,0x78,0x69,0x66,0x00,0x00];   // APP1 "Exif" segment
+  const app0=[0xFF,0xE0,0x00,0x04,0x4A,0x46];
+  const scan=[0xFF,0xDA,0x00,0x02,0x11,0x22,0xFF,0xD9];
+  const jpeg=new Uint8Array([0xFF,0xD8,...app0,...exif,...scan]);
+  const clean=stripMetadata(jpeg);
+  assert.deepEqual([...clean],[0xFF,0xD8,...app0,...scan]);
+  const broken=new Uint8Array([0xFF,0xD8,0xFF,0xE1,0xFF,0xFF]);
+  assert.equal(stripMetadata(broken),broken,'unparseable input is returned unchanged');
+});
