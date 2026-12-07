@@ -243,7 +243,7 @@ export async function message(m,ctx) {
   const entry=text.split(/\s+/)[1]??'',match=entry.match(/^(app|ai|pilot|demo|plan|pot)_(ru|kz|en)$/);
   if(match){u.lang=match[2];await saveUser(id,u);return action(id,match[1],u.epoch);}
   if(u.languageChosen||u.screen)return action(id,'home',u.epoch);
-  const initial=await navigate(id,'home',u.epoch);return screen(id,'Su-Tech\nРусский / Қазақша / English',languages(u.lang),initial.generation);
+  const initial=await navigate(id,'home',u.epoch);return screen(id,'<b>Su-Tech</b>\nРасчёт полива для вашего поля по погоде: когда поливать и сколько воды.\nАлқабыңызға ауа райы бойынша суару есебі: қашан және қанша су беру керек.\nIrrigation advice for your field from the weather: when to water and how much.\n\nВыберите язык · Тілді таңдаңыз · Choose a language',languages(u.lang,true),initial.generation);
  }
  const command=text.split(/\s|@/)[0].toLowerCase();
  const route=matchingButton(text)??({'/menu':'home','/exit':'home','/cancel':'home','/app':'app','/help':'help','/about':'about','/language':'languages','/ai':'ai','/newchat':'ai:new','/pilot':'pilot','/demo':'demo','/plan':'plan','/pot':'pot','/fields':'fields','/history':'history'}[command]);

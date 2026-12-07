@@ -86,3 +86,11 @@ test('planting date errors say what is wrong',()=>{
   assert.throws(()=>accept('day_of_growth','2020-05-01',{crop:'cotton'},now),/date_too_old/);
   assert.equal(accept('day_of_growth','2026-05-01',{crop:'cotton'},now).day_of_growth,61);
 });
+
+test('first /start explains the bot in one line per language and has no pointless Back',async()=>{
+  const id=9605;
+  await message({message_id:9200,date:Math.floor(Date.now()/1000),chat:{id,type:'private'},from:{id,language_code:'ru'},text:'/start'});
+  const m=visible(id).at(-1);
+  assert.match(m.text,/Расчёт полива для вашего поля/);assert.match(m.text,/Choose a language/);
+  assert.doesNotMatch(JSON.stringify(m.reply_markup??m),/"home"/);
+});
