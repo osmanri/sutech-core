@@ -46,7 +46,7 @@ test('friendly small talk does not bypass topic or injection filtering',async()=
 test('button colors distinguish primary actions from destructive actions in every language',()=>{
  for(const lang of ['ru','kz','en']){
   const keys=homeKeys(lang).inline_keyboard.flat();
-  assert.equal(keys.find(b=>b.web_app).style,'success');assert.equal(keys.find(b=>b.callback_data==='ai').style,'primary');
+  assert.equal(keys.find(b=>b.callback_data==='plan').style,'success');assert.equal(keys.find(b=>b.callback_data==='ai').style,'primary');
  }
  assert.equal(button('Delete','confirmdelete:123').style,'danger');assert.equal(button('Delete history','ai:delete:yes').style,'danger');
  assert.equal(button('Calculate','p:1:12:calculate').style,'success');assert.equal(button('Back','home').style,undefined);

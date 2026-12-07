@@ -4,7 +4,7 @@ import {user,saveUser} from './store.js';
 import {screen,button,keyboard,back} from './ui.js';
 import {tr,t,esc,fmt} from './i18n.js';
 import {DEFAULTS,REFINE,REFINE_LABEL,QUESTION,q,assumedLines,FIELD_LABELS,STAGE_LABELS,fieldChoice} from './planner-extra.js';
-export const ENUMS={crop:[...Object.keys(CROPS),'rice','other'],soil_type:['sand','loam','clay'],moisture_condition:['recent','normal','dry'],irrigation_type:['drip','sprinkler','pivot','furrow','subsurface'],is_saline:['no','yes']};
+export const ENUMS={crop:[...Object.keys(CROPS),'rice','other'],soil_type:['sand','loam','clay','unknown'],moisture_condition:['recent','normal','dry','unknown'],irrigation_type:['drip','sprinkler','pivot','furrow','subsurface'],is_saline:['no','yes']};
 export const steps=v=>['crop','area','location','day_of_growth','irrigation_type',...(v.crop==='other'?['custom']:[]),'field_type','confirm'];
 const phrase=(lang,key)=>(QUESTION[key]??COPY[key])[{ru:0,kz:1,en:2}[lang]??0];
 const refinements=v=>v.field_type==='greenhouse'&&v.greenhouse_medium==='soil'?[...REFINE,'greenhouse_et0']:REFINE;
@@ -21,6 +21,8 @@ function areaInput(raw){
 export function label(lang,key,value){
  if(key==='crop')return t(lang,'report_crop_'+value);
  if(key==='irrigation_type')return t(lang,'report_irrig_'+value);
+ if(value==='unknown')return key==='soil_type'?tr(lang,'Не знаю','Білмеймін','I don’t know'):tr(lang,'Ещё не проверял','Әлі тексермедім','Not checked yet');
+ if(key==='moisture_condition')return tr(lang,...{recent:['Влажная','Ылғалды','Wet'],normal:['Слегка влажная','Аздап ылғалды','Slightly moist'],dry:['Сухая, рассыпается','Құрғақ, үгітіледі','Dry and crumbly']}[value]);
  const labels={sand:['Песок','Құм','Sand'],loam:['Суглинок','Саздақ','Loam'],clay:['Глина','Саз','Clay'],recent:['Недавно поливали / дождь','Жақында суарылды / жаңбыр','Recently watered / rain'],normal:['Обычная влажность','Қалыпты ылғал','Normal moisture'],dry:['Сухая','Құрғақ','Dry'],open:['Открытое поле','Ашық алқап','Open field'],greenhouse:['Теплица','Жылыжай','Greenhouse'],no:['Нет','Жоқ','No'],yes:['Да','Иә','Yes']};
  return labels[value]?.[{ru:0,kz:1,en:2}[lang]]??value;
 }
@@ -36,6 +38,11 @@ export function plantingDays(raw,now=Date.now()) {
  if(days<0)throw new Error('invalid');return days;
 }
 export function accept(key,raw,values,now=Date.now()) {
+ if(key==='soil_type'||key==='moisture_condition'){
+  if(!ENUMS[key].includes(raw))throw new Error('invalid');
+  const source=key==='soil_type'?'soil_estimated':'moisture_estimated';
+  return {[key]:raw==='unknown'?DEFAULTS[key]:raw,[source]:raw==='unknown'};
+ }
  if(ENUMS[key]){if(!ENUMS[key].includes(raw))throw new Error('invalid');return {[key]:raw};}
  if(key==='area')return {area:areaInput(raw)};
  if(key==='day_of_growth'){
@@ -43,7 +50,7 @@ export function accept(key,raw,values,now=Date.now()) {
   if(typeof raw==='string'&&raw.startsWith('stage:')){
    const i=Object.keys(STAGE_LABELS).indexOf(raw.slice(6));
    if(!stageDays||i<0)throw new Error('invalid');
-   return {[key]:stageDays.slice(0,i).reduce((a,b)=>a+b,0)+Math.ceil(stageDays[i]/2),growth_estimated:true};
+   return {[key]:stageDays.slice(0,i).reduce((a,b)=>a+b,0)+Math.max(i?1:0,Math.floor(stageDays[i]/2)),growth_estimated:true};
   }
   const day=plantingDays(raw,now);if(!Number.isInteger(day)||(stageDays&&day>stageDays.reduce((a,b)=>a+b,0)))throw new Error('invalid');return {[key]:day,growth_estimated:false};
  }
@@ -88,7 +95,9 @@ export async function planScreen(id,error=false) {
  if(key==='greenhouse_et0')rows.push([button(phrase(lang,heated?'no_measurement':'estimate'),cb('skip'))]);
  if(key==='confirm'){
   rows.push([button(phrase(lang,'calculate'),cb('calculate'))]);
-  rows.push(...refinements(d.values).map(k=>[button(`${q(lang,'refine')} ${tr(lang,...REFINE_LABEL[k])}`,cb('refine:'+k))]));
+  const visible=d.advanced?refinements(d.values):refinements(d.values).filter(k=>['soil_type','moisture_condition','greenhouse_et0'].includes(k));
+  rows.push(...visible.map(k=>[button(`${q(lang,'refine')} ${tr(lang,...REFINE_LABEL[k])}`,cb('refine:'+k))]));
+  rows.push([button(d.advanced?tr(lang,'Скрыть настройки','Баптауларды жасыру','Hide settings'):tr(lang,'Другие настройки','Басқа баптаулар','More settings'),cb('advanced'))]);
  }
  if(d.refine)rows.push([button(q(lang,'done'),cb('back'))]);
  else if(d.step>0)rows.push([button(phrase(lang,'back'),cb('back'))]);
@@ -100,6 +109,7 @@ export async function planInput(id,raw,expected=null,expectedEpoch=null) {
  const d=u.draft,key=d.refine??steps(d.values)[d.step];
  if(raw==='back'){if(d.refine)d.refine=null;else d.step=Math.max(0,d.step-1);await saveUser(id,u);await planScreen(id);return;}
  if(key==='confirm'&&raw==='calculate'&&d.values.field_type)return {...DEFAULTS,...d.values,balance_version:2,area_unit:'hectare',lang:u.lang};
+ if(key==='confirm'&&raw==='advanced'){d.advanced=!d.advanced;await saveUser(id,u);return planScreen(id);}
  if(key==='confirm'&&String(raw).startsWith('refine:')){
   const k=String(raw).slice(7);if(refinements(d.values).includes(k)){d.refine=k;await saveUser(id,u);await planScreen(id);return null;}
  }
