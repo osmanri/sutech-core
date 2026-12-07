@@ -3,6 +3,8 @@ name: compare-bot
 # Changes nothing on the bot. Run: Actions -> compare-bot -> Run workflow.
 on:
   workflow_dispatch:
+permissions:
+  contents: read   # nothing here writes to the repository
 jobs:
   compare:
     runs-on: ubuntu-latest

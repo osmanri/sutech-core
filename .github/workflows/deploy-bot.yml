@@ -8,6 +8,8 @@ on:
   push:            # every merge into main that touches the bot publishes it automatically
     branches: [main]
     paths: ['serverless/**', 'bot/**', '.github/workflows/deploy-bot.yml']
+permissions:
+  contents: read   # nothing here writes to the repository
 jobs:
   deploy:
     runs-on: ubuntu-latest

@@ -3,6 +3,8 @@ name: compare-miniapp
 # Changes nothing. Run: Actions -> compare-miniapp -> Run workflow.
 on:
   workflow_dispatch:
+permissions:
+  contents: read   # nothing here writes to the repository
 jobs:
   compare:
     runs-on: ubuntu-latest

@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths: ['frontend', 'serverless/build.mjs', 'serverless/web/**', '.github/workflows/deploy-miniapp.yml']
+permissions:
+  contents: read   # nothing here writes to the repository
 jobs:
   deploy:
     runs-on: ubuntu-latest
