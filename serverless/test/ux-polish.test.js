@@ -59,3 +59,8 @@ test('a recorded watering is confirmed with its volume, "куб" is understood',
   await message({message_id:9101,date:Math.floor(Date.now()/1000),chat:{id,type:'private'},from:{id},text:'3 куба'});
   assert.match(visible(id).at(-1).text,/Записан полив: 3 м³/);
 });
+
+import {humanDate} from '../tgcloud/lib/i18n.js';
+test('cards show a plain date, not an ISO date and a time-zone id',()=>{
+  assert.equal(humanDate('2026-12-07','ru'),'7 декабря');assert.equal(humanDate('2026-12-07','kz'),'7 желтоқсан');assert.equal(humanDate('2026-05-01','en'),'1 May');
+});

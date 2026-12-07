@@ -3,7 +3,7 @@ import {calculate,fieldKey,number,METHODS,VERSION,economics,PUMP_MAX_HOURS_PER_D
 import {get,putGuarded,list,lock,unlock,ownerId,ownerState,nonce} from './store.js';
 import {weather} from './weather.js';
 import {parseField,cleanExpert,KEYS} from './expert.js';
-import {tr,t,esc,fmt,volume} from './i18n.js';
+import {tr,t,esc,fmt,volume,humanDate} from './i18n.js';
 import {q} from './planner-extra.js';
 export async function ownedField(id,fieldId) {
   ownerId(id);const row=await get(`field:${String(fieldId)}`,id);
@@ -122,7 +122,9 @@ export async function calculateField(id,payload,expectedEpoch=null) {
     }
     // Lookups read at most 100 fields: past that a repeated submit would not find its field and would create a duplicate.
     if((await list(id,'field',100)).length>=100)throw new Error('too_many_fields');
-    const row=freshRow(Date.now()*100+Math.floor(Math.random()*100),key,clean,w,parsed);row.submit='new';
+    // Two fields created in the same millisecond could draw the same id and the second would overwrite the first.
+    let newId;do newId=Date.now()*100+Math.floor(Math.random()*100);while(await get(`field:${newId}`,id));
+    const row=freshRow(newId,key,clean,w,parsed);row.submit='new';
     const fence={lease:[guard,token],epoch};
     await putGuarded(`field:${row.id}`,id,'field',row,fence);
     await saveCalculation(id,row,fence);
@@ -190,7 +192,7 @@ export function report(row,lang,details=false) {
   const state={critical:tr(lang,'⚠️ Полейте сегодня: растениям уже не хватает воды','⚠️ Бүгін суарыңыз: өсімдіктерге су жетпей жатыр','⚠️ Water today: the plants are already short of water'),
     irrigate:tr(lang,'Сегодня нужен полив','Бүгін суару қажет','Irrigation is needed today'),
     deferred:tr(lang,'Сегодня можно не поливать','Бүгін суармаса болады','No irrigation needed today'),rice:tr(lang,'Расчёт для риса','Күрішке арналған есеп','Rice water estimate'),unsupported:tr(lang,'Совет по поливу не выдаётся','Суару кеңесі берілмейді','No irrigation advice is given')}[r.status];
-  let s=`<b>${esc(state)}</b>\n${esc(t(lang,'report_crop_'+field.crop))} · ${fmt(field.area_ha,6)} ${tr(lang,'га','га','ha')}\n${esc(row.last_day)} · ${esc(row.weather.timezone??'')}\n\n`;
+  let s=`<b>${esc(state)}</b>\n${esc(t(lang,'report_crop_'+field.crop))} · ${fmt(field.area_ha,6)} ${tr(lang,'га','га','ha')}\n${esc(humanDate(row.last_day,lang))}\n\n`;
   if(r.status==='unsupported')return s+(r.unsupported_reason==='substrate'?tr(lang,'Теплица на субстрате (минвата, кокос): метод водного баланса почвы не подходит. Поливом на субстрате управляют по доле дренажа, обратитесь к агроному.','Субстраттағы жылыжай (минвата, кокос): топырақ су балансы әдісі жарамайды. Субстратта суаруды дренаж үлесімен басқарады, агрономға жүгініңіз.','Greenhouse on a substrate (rockwool, coco): the soil water balance does not apply. Substrate irrigation is managed by the drainage fraction; ask an agronomist.'):tr(lang,'Отапливаемая теплица: оценка по уличной погоде здесь неверна (растения пьют из-за отопления и света, а не уличной жары). Введите измеренный ET₀ теплицы или обратитесь к агроному; пока совет не выдаётся.','Жылытылатын жылыжай: сыртқы ауа райымен бағалау мұнда дұрыс емес (өсімдік жылыту мен жарыққа байланысты су ішеді). Жылыжайдың өлшенген ET₀ мәнін енгізіңіз немесе агрономға жүгініңіз; әзірге кеңес берілмейді.','Heated greenhouse: an estimate from outdoor weather is wrong here (the crop drinks because of heating and light, not outdoor heat). Enter a measured greenhouse ET₀ or ask an agronomist; no advice is given for now.'));
   if(r.status!=='deferred')s+=`<b>${tr(lang,'Подать воды','Берілетін су','Apply water')}: ≈ ${volumeRounded(r.gross_m3,lang)}</b>\n`+firstDayNote(field,r,lang);
   if(row.payload.growth_estimated===true)s+=esc(q(lang,'growth_estimated'))+'\n';

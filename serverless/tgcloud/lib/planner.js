@@ -65,7 +65,7 @@ export function accept(key,raw,values,now=Date.now()) {
  if(key==='pump'&&nums.length===3)return {power_price:number(nums[0],'tariff',0,10000),pump_power_kw:number(nums[1],'power',.000001,100000),pump_productivity_m3h:number(nums[2],'flow',.000001,1e6)};
  throw new Error('invalid');
 }
-export async function planScreen(id,error=false) {
+export async function planScreen(id,error=false,areaAsk=null) {
  const u=await user(id),d=u.draft;if(!d||u.mode!=='plan')return;
  const key=d.refine??steps(d.values)[d.step],lang=u.lang,total=steps(d.values).length;
  const heated=d.values.greenhouse_heated==='yes';
@@ -75,6 +75,7 @@ export async function planScreen(id,error=false) {
  if(stagePicker)text+='\n\n'+esc(q(lang,'stage_pick'));
  if(key==='soil_type')text+='\n\n'+esc(q(lang,'soil_type_hint'));
  if(error)text+='\n\n'+esc(phrase(lang,'invalid'));
+ if(areaAsk)text+='\n\n<b>'+esc(tr(lang,`${areaAsk} — это сотки, гектары или квадратные метры?`,`${areaAsk} — сотық па, гектар ма, әлде шаршы метр ме?`,`Is ${areaAsk} sotkas, hectares or square metres?`))+'</b>';
  if(key==='confirm'){
   const v=d.values;
   const area=v.area<1?`${fmt(v.area*10000,2)} ${tr(lang,'м²','м²','m²')}`:`${fmt(v.area,6)} ${tr(lang,'га','га','ha')}`;
@@ -85,6 +86,7 @@ export async function planScreen(id,error=false) {
  }
  const cb=x=>`p:${u.generation}:${d.step}:${x}`;
  const rows=(ENUMS[key]??[]).map(x=>[button(label(lang,key,x),cb(x))]);
+ if(areaAsk)rows.push([button(tr(lang,'сотки','сотық','sotkas'),cb(`${areaAsk} сот`)),button(tr(lang,'гектары','гектар','hectares'),cb(`${areaAsk} га`)),button('м²',cb(`${areaAsk} м2`))]);
  if(stagePicker)rows.push(...Object.entries(STAGE_LABELS).map(([stage,labels])=>[button(tr(lang,...labels),cb(`stage:${stage}`))]));
  if(key==='field_type')rows.push(...Object.entries(FIELD_LABELS).map(([choice,labels])=>[button(tr(lang,...labels),cb(choice))]));
  if(key==='crop'){const pairs=[];for(let i=0;i<rows.length;i+=2)pairs.push(rows.slice(i,i+2).flat());rows.splice(0,rows.length,...pairs);}  // 19 crops: two per row
@@ -107,6 +109,8 @@ export async function planInput(id,raw,expected=null,expectedEpoch=null) {
  if(key==='confirm'&&String(raw).startsWith('refine:')){
   const k=String(raw).slice(7);if(refinements(d.values).includes(k)){d.refine=k;await saveUser(id,u);await planScreen(id);return null;}
  }
+ // A bare number is ambiguous (6 sotkas typed as "6" would become 6 ha, a hundred times too much water): ask for the unit.
+ if(key==='area'&&typeof raw==='string'&&/^[0-9]+(?:[.,][0-9]+)?$/.test(raw.trim())){await planScreen(id,false,raw.trim());return null;}
  try{
   Object.assign(d.values,accept(key,raw,d.values));
   if(d.refine)d.refine=null;else d.step++;
