@@ -48,11 +48,11 @@ from bot.et0 import et0_penman_monteith  # noqa: E402
 from bot.water_balance import (CROPS, METHODS, calculate_balance, parse_field,  # noqa: E402
                                root_zone_capacity, stress_coefficient)
 
-# The published study (README, results, site, slides) was computed before the engine applied FAO-56 eq. 60 (initial Kc x
-# wetted fraction for drip, engine fao56.7+). To keep every published number reproducible, the study scripts switch that
-# correction off when they RUN (apply_study_engine in their entry point; importing this module changes nothing).
-# SUTECH_STUDY_WETTED_FRACTION=on runs the same study with the current engine
-# (drip saving then rises: cotton 25 -> 31 %, maize 15 -> 20 %; furrow unchanged).
+# Engine version of the study. Since 2026-12-07 the study runs the CURRENT bot engine (drip Kc ini x wetted fraction,
+# FAO-56 eq. 60, engine fao56.7+). The earlier published numbers were computed with the engine before that correction
+# (fao56.6); they are kept unchanged in research/results/fao56.6/ and can be reproduced with
+# SUTECH_STUDY_WETTED_FRACTION=off python -m research.simulate --out <dir> (apply_study_engine in each entry point).
+# Furrow results do not change between the two versions (wetted fraction 1.0 there).
 import os  # noqa: E402
 from bot import water_balance as _engine  # noqa: E402
 
@@ -79,8 +79,8 @@ def engine_variant(variant: str):
 
 
 def apply_study_engine() -> None:
-    """Called by the study entry points only: the published numbers use no drip wetted-fraction correction."""
-    if os.environ.get("SUTECH_STUDY_WETTED_FRACTION", "off") != "on":
+    """Called by the study entry points only. Default: the current engine. 'off' reproduces the fao56.6 study."""
+    if os.environ.get("SUTECH_STUDY_WETTED_FRACTION", "on") == "off":
         _engine.WETTED_FRACTION.update({key: 1.0 for key in _engine.WETTED_FRACTION})
         field_for.cache_clear()
 
