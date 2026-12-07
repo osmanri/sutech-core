@@ -10,8 +10,16 @@
 | verification-loop | affaan-m/everything-claude-code @ d2ef268 | MIT |
 | scientific-thinking-literature-review | affaan-m/everything-claude-code @ d2ef268 | MIT |
 | scientific-thinking-scholar-evaluation | affaan-m/everything-claude-code @ d2ef268 | MIT |
+| continuous-agent-loop | affaan-m/everything-claude-code @ 4adeee6 | MIT |
+| blueprint | affaan-m/everything-claude-code @ 4adeee6 | MIT |
+| strategic-compact | affaan-m/everything-claude-code @ 4adeee6 | MIT |
+| iterative-retrieval | affaan-m/everything-claude-code @ 4adeee6 | MIT |
+| context-budget | affaan-m/everything-claude-code @ 4adeee6 | MIT |
+| autopilot | свой навык этого репозитория | MIT |
 
-Скопированы только SKILL.md (инструкции). Хуки, агенты, команды и установщики everything-claude-code не устанавливались.
+Скопированы только SKILL.md (инструкции). Хуки, команды и установщики everything-claude-code не устанавливались.
+
+Агенты в `.claude/agents/` (planner, silent-failure-hunter, security-reviewer, loop-operator, cpp-reviewer) взяты оттуда же @ 4adeee6, лицензия та же.
 
 ## Лицензия everything-claude-code
 

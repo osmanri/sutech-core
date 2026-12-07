@@ -46,3 +46,13 @@ Full plain-language guide for the owner: `docs/HOWTO.md`. Secret `BOT_ENV` (text
 - Documents are in `docs/` (old audits in `docs/audits/`, archive in `docs/archive/`); only README, REPRODUCE, CHANGELOG, CITATION and LICENSE stay in the root.
 - Crops are edited ONLY in `crops/catalog.json`, then `python3 crops/build.py`; the engine copy in `frontend/js/sutech-engine.js` and the generated crop files must be copied to the frontend repository byte for byte (a test enforces it).
 - Add every user-visible change to `CHANGELOG.md`.
+
+## Автопилот (ночные запуски по расписанию, инструкция владельца от 7 декабря 2026)
+
+Относится только к запускам по расписанию и к команде `/autopilot`. В обычном чате правила выше остаются как есть.
+
+- Начинай с навыка `.claude/skills/autopilot` и файлов в `docs/autopilot/` (цели, конкурсы, дорожная карта, журнал).
+- Работай в ветке `auto/<дата>-<тема>` от `main`. Это исключение из правила про одну рабочую ветку, только для автопилота.
+- Открывай PR, но сам не вливай. Для автопилота слияние и выкладка остаются за владельцем, в том числе для `serverless/**` и `bot/**`.
+- Авторство коммитов, запрет строк про Claude и правила честности действуют так же.
+- Остановись и запиши причину в `docs/autopilot/PROGRESS.md`, если нужна плата, ключ или внешний сервис, или проблема не решилась с двух попыток.
