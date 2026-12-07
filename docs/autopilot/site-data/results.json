@@ -1,0 +1,142 @@
+{
+ "source": "sutech-core research/results (NASA POWER 2021-2025, 5 regions)",
+ "model_vs_model": true,
+ "combos": [
+  {
+   "crop": "cotton",
+   "method": "drip",
+   "n": 25,
+   "sutech_m3_ha": 10357,
+   "calendar_m3_ha": 15019,
+   "saving_pct": 30.73,
+   "ci_low": 29.0,
+   "ci_high": 32.46,
+   "worst_pct": 22.93,
+   "best_pct": 39.65,
+   "seasons_less": 25,
+   "sutech_stress_days": 0.0,
+   "plain_calendar_stress_days": 70.2
+  },
+  {
+   "crop": "cotton",
+   "method": "furrow",
+   "n": 25,
+   "sutech_m3_ha": 19751,
+   "calendar_m3_ha": 27600,
+   "saving_pct": 28.3,
+   "ci_low": 26.25,
+   "ci_high": 30.38,
+   "worst_pct": 20.07,
+   "best_pct": 37.93,
+   "seasons_less": 25,
+   "sutech_stress_days": 0.0,
+   "plain_calendar_stress_days": 60.1
+  },
+  {
+   "crop": "corn",
+   "method": "drip",
+   "n": 25,
+   "sutech_m3_ha": 8517,
+   "calendar_m3_ha": 10651,
+   "saving_pct": 19.85,
+   "ci_low": 18.36,
+   "ci_high": 21.41,
+   "worst_pct": 13.84,
+   "best_pct": 28.7,
+   "seasons_less": 25,
+   "sutech_stress_days": 0.0,
+   "plain_calendar_stress_days": 44.5
+  },
+  {
+   "crop": "corn",
+   "method": "furrow",
+   "n": 25,
+   "sutech_m3_ha": 15781,
+   "calendar_m3_ha": 19525,
+   "saving_pct": 19.02,
+   "ci_low": 17.11,
+   "ci_high": 21.06,
+   "worst_pct": 11.88,
+   "best_pct": 30.45,
+   "seasons_less": 25,
+   "sutech_stress_days": 0.0,
+   "plain_calendar_stress_days": 38.2
+  }
+ ],
+ "sensitivity_cotton": {
+  "drip": [
+   {
+    "scenario": "perfect",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -30.7
+   },
+   {
+    "scenario": "et0_error_30pct",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -27.5
+   },
+   {
+    "scenario": "rain_never_forecast",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -29.3
+   },
+   {
+    "scenario": "soil_entered_sand",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -30.7
+   },
+   {
+    "scenario": "et0_bias_+20pct",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -16.6
+   },
+   {
+    "scenario": "et0_bias_-20pct",
+    "stress_days": 61.3,
+    "water_vs_calendar_pct": -44.8
+   },
+   {
+    "scenario": "et0_bias_-20pct_3level_check_7d",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -23.5
+   }
+  ],
+  "furrow": [
+   {
+    "scenario": "perfect",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -28.3
+   },
+   {
+    "scenario": "et0_error_30pct",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -24.8
+   },
+   {
+    "scenario": "rain_never_forecast",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -26.0
+   },
+   {
+    "scenario": "soil_entered_sand",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -28.3
+   },
+   {
+    "scenario": "et0_bias_+20pct",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -13.2
+   },
+   {
+    "scenario": "et0_bias_-20pct",
+    "stress_days": 70.8,
+    "water_vs_calendar_pct": -43.2
+   },
+   {
+    "scenario": "et0_bias_-20pct_3level_check_7d",
+    "stress_days": 0.0,
+    "water_vs_calendar_pct": -13.5
+   }
+  ]
+ }
+}

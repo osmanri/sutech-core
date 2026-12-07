@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased, 7 December
+
+- The research study now runs the current engine (`fao56.10`, drip initial Kc x wetted fraction). Water saving at equal yield is 19–31 % instead of 15–28 % (drip: cotton 31 %, maize 20 %; furrow unchanged). The earlier `fao56.6` tables are kept in `research/results/fao56.6/` and reproduce with `SUTECH_STUDY_WETTED_FRACTION=off`. README, paper draft, evidence notes and jury answers use the new figures. These are model estimates, not field measurements.
+
 ## Unreleased, 30 November
 
 - Telegram includes a Pot screen for manual watering. Save two soil-meter reference readings and a measured syringe dose, then send a fresh `Soil:` reading to get the measured dose or wait. Pot settings are private to the chat.

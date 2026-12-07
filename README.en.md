@@ -40,9 +40,9 @@ A computer study on **real weather** from five irrigated regions of Kazakhstan, 
 
 <p align="center"><img src="docs/img/water_by_strategy.svg" alt="Water use: Su-Tech vs an equal-yield calendar" width="760"></p>
 
-- At equal yield Su-Tech uses **15–28% less water**, in **25 of 25 seasons** for every crop/method combination; in the worst season the saving is 9–20%.
-- Across two soil types and three planting dates (36 combinations) the saving is 14–42% and holds in every season.
-- Against a plain calendar with the same mean dose Su-Tech uses 2–9% **more** water but has no stress days (the calendar has 38–65) and no deep-percolation loss. The saving only exists at equal yield, and should always be stated that way.
+- At equal yield Su-Tech uses **19–31% less water** (model estimate, engine `fao56.10`), in **25 of 25 seasons** for every crop/method combination; in the worst season the saving is 12–23%.
+- Across two soil types and three planting dates (36 combinations) the saving is 18–43% and holds in every season.
+- Against a plain calendar with the same mean dose Su-Tech uses 2–9% **more** water but has no stress days (the calendar has 38–70) and no deep-percolation loss. The saving only exists at equal yield, and should always be stated that way.
 - Random forecast errors are nearly harmless; a **systematic** bias accumulates. A weekly soil-moisture check compensated for it in the tested simulations. Real farmer classification errors have not been measured:
 
 <p align="center"><img src="docs/img/sensitivity_stress.svg" alt="Stress days under input errors" width="760"></p>
@@ -50,7 +50,7 @@ A computer study on **real weather** from five irrigated regions of Kazakhstan, 
 > ⚠️ **This is model-versus-model, not a field measurement.** Weather is NASA POWER reanalysis for regional centres; yield is estimated with the FAO-33 relation. See [research/README.md](research/README.md) (Russian) for the method, limitations and how to reproduce.
 
 
-The published 15–28% uses the study configuration without the initial-Kc wetted-fraction correction. The live fao56.10 engine includes that correction. Reproduction settings and evidence limits: [REPRODUCE.md](REPRODUCE.md), [EVIDENCE.md](docs/EVIDENCE.md).
+The figures above are computed with the live `fao56.10` engine (initial Kc corrected for the wetted fraction under drip). The earlier published version (`fao56.6`, without the correction) gave 15–28%; its tables are kept in `research/results/fao56.6/`. Only drip changes (cotton 25 → 31%, maize 15 → 20%); furrow is identical. Reproduction settings and evidence limits: [REPRODUCE.md](REPRODUCE.md), [EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Validation
 

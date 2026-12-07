@@ -13,7 +13,7 @@ illustrative 2.6 mm/day to show the input. For coconut coir, rockwool and other
 substrates, the app withholds the recommendation. Ask the agronomist how they
 use drainage and conductivity to manage that system.
 
-The published water savings of 15–28% came from historical model scenarios for
+The model water savings of 19–31% (15–28% in the earlier engine version fao56.6) came from historical model scenarios for
 cotton and maize under specific baseline and yield assumptions. The crop
 calendar, soil parameters and threshold rules need local assessment. A useful
 pilot records actual water, soil conditions, drainage as applicable, and crop
