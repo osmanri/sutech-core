@@ -64,3 +64,17 @@ import {humanDate} from '../tgcloud/lib/i18n.js';
 test('cards show a plain date, not an ISO date and a time-zone id',()=>{
   assert.equal(humanDate('2026-12-07','ru'),'7 декабря');assert.equal(humanDate('2026-12-07','kz'),'7 желтоқсан');assert.equal(humanDate('2026-05-01','en'),'1 May');
 });
+
+test('the field card keeps daily actions; delete, export and expert mode sit in field settings',async()=>{
+  setFetch(async()=>({ok:true,json:async()=>weather()}));
+  const id=9604,u=await user(id);u.lang='en';u.languageChosen=true;await saveUser(id,u);
+  const row=await calculateField(id,{...field,latitude:47.51});
+  const send=data=>callback({id:'q'+Math.random(),from:{id},message:{message_id:(visible(id).at(-1)?.message_id??1),chat:{id,type:'private'}},data},{});
+  await send('fields');await send(`field:${row.id}`);
+  const card=JSON.stringify(visible(id).at(-1).reply_markup??visible(id).at(-1));
+  assert.match(card,new RegExp(`fieldsettings:${row.id}`));assert.doesNotMatch(card,new RegExp(`delete:${row.id}`));
+  await send(`fieldsettings:${row.id}`);
+  const settings=visible(id).at(-1);
+  assert.match(settings.text,/Settings of the field/);
+  assert.match(JSON.stringify(settings.reply_markup??settings),new RegExp(`delete:${row.id}`));
+});

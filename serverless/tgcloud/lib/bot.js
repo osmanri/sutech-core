@@ -22,14 +22,18 @@ function appliedWaterM3(text){
  return Number(amount.replace(',','.'))/(/^([мm]|куб|текше)/i.test(unit)?1:1000);
 }
 const fieldButtons=(row,lang)=>keyboard([
- [button(t(lang,'btn_explain'),`explain:${row.id}`)],
- [button(p(lang,'useful'),`vote:${row.id}:y`),button(p(lang,'unhelpful'),`vote:${row.id}:n`)],
+ // Daily actions first; rarely used ones live in "Field settings" so the advice stays visible on small phones.
  ...(currentResult(row).gross_m3>0?[[button(tr(lang,'Отметить полив','Суаруды белгілеу','Record watering'),`water:${row.id}`)]]:[]),
  ...(parseField(row.payload).crop!=='rice'?[[button(tr(lang,'Проверил влажность почвы','Топырақ ылғалын тексердім','I checked the soil moisture'),`soil:${row.id}`)]]:[]),
+ [button(t(lang,'btn_explain'),`explain:${row.id}`)],
+ [button(p(lang,'useful'),`vote:${row.id}:y`),button(p(lang,'unhelpful'),`vote:${row.id}:n`)],
+ [button(tr(lang,'⚙️ Настройки поля','⚙️ Алқап баптаулары','⚙️ Field settings'),`fieldsettings:${row.id}`)],
+ [button(t(lang,'btn_fields'),'fields')],back(lang)]);
+const fieldSettingsButtons=(row,lang)=>keyboard([
  [button(t(lang,'btn_field_update'),`field:${row.id}`),button(t(lang,'btn_export_field'),`export:${row.id}`)],
  [button(tr(lang,'🧑‍🌾 Режим эксперта','🧑‍🌾 Сарапшы режимі','🧑‍🌾 Expert mode'),`expert:${row.id}`)],
  [button(tr(lang,'Удалить поле','Алқапты жою','Delete field'),`delete:${row.id}`)],
- [button(t(lang,'btn_fields'),'fields')],back(lang)]);
+ [button(tr(lang,'‹ К полю','‹ Алқапқа','‹ Back to the field'),`field:${row.id}`)]]);
 const NAME={p:['p (доля доступной воды до стресса)','p (күйзеліске дейінгі қолжетімді су үлесі)','p (share of available water before stress)'],root_depth:['Глубина корней, м','Тамыр тереңдігі, м','Root depth, m'],kc_factor:['Множитель Kc','Kc көбейткіші','Kc multiplier']};
 export async function expertScreen(id,lang,row,show,notice='') {
  const f=parseField(row.payload);
@@ -166,8 +170,9 @@ export async function action(id,data,expectedEpoch=null) {
  }
  const [type,value]=data.split(':');
  if(type==='vote'){await feedback(id,value,data.split(':')[2]==='y',u.epoch);const row=await ownedField(id,value);return show(p(lang,'thanks')+'\n\n'+report(row,lang),fieldButtons(row,lang));}
- if(['field','explain','water','delete','confirmdelete','export'].includes(type)){
+ if(['field','explain','water','delete','confirmdelete','export','fieldsettings'].includes(type)){
   const row=type==='field'?await refresh(id,value,null,null,u.epoch):['explain','water'].includes(type)?await refresh(id,value,null,null,u.epoch).catch(()=>ownedField(id,value)):await ownedField(id,value);  // explain and water use today's state when weather is reachable, else the saved row
+  if(type==='fieldsettings')return show(tr(lang,`⚙️ Настройки поля «${esc(t(lang,'report_crop_'+row.payload.crop))} · ${areaLabel(parseField(row.payload).area_ha,lang)}»`,`⚙️ «${esc(t(lang,'report_crop_'+row.payload.crop))} · ${areaLabel(parseField(row.payload).area_ha,lang)}» алқабының баптаулары`,`⚙️ Settings of the field “${esc(t(lang,'report_crop_'+row.payload.crop))} · ${areaLabel(parseField(row.payload).area_ha,lang)}”`),fieldSettingsButtons(row,lang));
   if(type==='delete'){const name=`${t(lang,'report_crop_'+row.payload.crop)} · ${areaLabel(parseField(row.payload).area_ha,lang)}`;return show(tr(lang,`Удалить поле «${esc(name)}»? Его расчёты и записи поливов будут удалены.`,`«${esc(name)}» алқабы жойылсын ба? Оның есептері мен суару жазбалары жойылады.`,`Delete the field “${esc(name)}”? Its calculations and watering records will be deleted.`),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));}
   if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');await removeFieldReports(id,row.id);return fieldsScreen(id,lang,0,u.generation);}
   if(type==='water'){

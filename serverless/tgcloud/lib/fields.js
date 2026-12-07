@@ -198,6 +198,7 @@ export function report(row,lang,details=false) {
   if(row.payload.growth_estimated===true)s+=esc(q(lang,'growth_estimated'))+'\n';
   if(r.irrigation_days>1)s+=tr(lang,`⚠️ Насос за сутки подаёт не больше ${fmt(r.max_daily_m3,0)} м³ (${PUMP_MAX_HOURS_PER_DAY} ч работы). Объём больше: разделите полив на ${r.irrigation_days} дн., около ${fmt(r.gross_m3/r.irrigation_days,0)} м³ в день.\n`,`⚠️ Сорғы тәулігіне ${fmt(r.max_daily_m3,0)} м³-ден артық бере алмайды (${PUMP_MAX_HOURS_PER_DAY} сағ жұмыс). Көлем одан көп: суаруды ${r.irrigation_days} күнге бөліңіз, күніне шамамен ${fmt(r.gross_m3/r.irrigation_days,0)} м³.\n`,`⚠️ The pump delivers at most ${fmt(r.max_daily_m3,0)} m³ per day (${PUMP_MAX_HOURS_PER_DAY} h of running). The volume is larger: split the watering over ${r.irrigation_days} days, about ${fmt(r.gross_m3/r.irrigation_days,0)} m³ a day.\n`);
   if(!details&&r.status!=='unsupported'){const c=confidence(row,field,r);s+=confidenceLine(needsCheck(row)&&c.raise==='check'?{...c,raise:null}:c,lang)+'\n\n';}
+  if(r.status==='deferred')s+=tr(lang,'Откройте поле завтра: бот пересчитает по новой погоде.','Ертең алқапты ашыңыз: бот жаңа ауа райымен қайта есептейді.','Open the field tomorrow: the bot recalculates with the new weather.')+'\n';
   s+=tr(lang,'После полива отметьте фактический объём.','Суарғаннан кейін нақты көлемді белгілеңіз.','After watering, record the actual amount.');
   if(!details){const n=checkNudge(row,lang);if(n)s+='\n\n'+n;}
   if(row.gap_days)s+=`\n\n${tr(lang,`Пропуск наблюдений: ${row.gap_days} дн. Проверьте влажность почвы перед поливом.`,`Бақылау үзілісі: ${row.gap_days} күн. Суармас бұрын топырақ ылғалын тексеріңіз.`,`Observation gap: ${row.gap_days} days. Check soil moisture before watering.`)}`;
@@ -207,7 +208,7 @@ export function report(row,lang,details=false) {
   if(field.saline)s+='\n\n'+tr(lang,'Засолённая почва: промывной режим определяет агроном.','Тұзданған топырақ: шаю режимін агроном анықтайды.','Saline soil: an agronomist must set the leaching regime.');
   if(details){
     s+='\n\n'+detailsBlock(row,field,r,lang);
-    s+=`\n${VERSION}`;
+    s+='\n'+tr(lang,'Версия расчёта: ','Есеп нұсқасы: ','Calculation version: ')+VERSION;
     s+='\n\n'+whyCard(row,field,r,lang);
   }
   return s;
