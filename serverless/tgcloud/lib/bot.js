@@ -148,6 +148,8 @@ export async function action(id,data,expectedEpoch=null) {
     [button(t(lang,'btn_cancel'),`field:${row.id}`)]]));
   }
   if(!Object.hasOwn(SOIL_LEVELS,level))return home(id,lang,u.generation);
+  // Bring the field to today first: a tap on yesterday's message must not be recorded against yesterday's weather.
+  try{await refresh(id,fid,null,null,u.epoch);}catch(e){if(!['weather','busy'].includes(e.message))throw e;}
   const row=await checkMoisture(id,fid,level,null,u.epoch);
   return show(tr(lang,'✅ Баланс скорректирован по вашей проверке.','✅ Баланс сіздің тексеруіңіз бойынша түзетілді.','✅ Balance corrected from your check.')+'\n\n'+report(row,lang),fieldButtons(row,lang));
  }
@@ -165,7 +167,7 @@ export async function action(id,data,expectedEpoch=null) {
  const [type,value]=data.split(':');
  if(type==='vote'){await feedback(id,value,data.split(':')[2]==='y',u.epoch);const row=await ownedField(id,value);return show(p(lang,'thanks')+'\n\n'+report(row,lang),fieldButtons(row,lang));}
  if(['field','explain','water','delete','confirmdelete','export'].includes(type)){
-  const row=type==='field'?await refresh(id,value,null,null,u.epoch):await ownedField(id,value);
+  const row=type==='field'?await refresh(id,value,null,null,u.epoch):['explain','water'].includes(type)?await refresh(id,value,null,null,u.epoch).catch(()=>ownedField(id,value)):await ownedField(id,value);  // explain and water use today's state when weather is reachable, else the saved row
   if(type==='delete')return show(tr(lang,'Удалить это поле?','Бұл алқап жойылсын ба?','Delete this field?'),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));
   if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');return fieldsScreen(id,lang,0,u.generation);}
   if(type==='water'){
