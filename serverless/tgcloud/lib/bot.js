@@ -1,6 +1,6 @@
 import {api,db,InputFile} from 'sdk';
 import {user,saveUser,get,putGuarded,list,remove,removeFieldReports,ownerId,eraseUserData} from './store.js';
-import {tr,t,a,esc,volume,fmt,language} from './i18n.js';
+import {tr,t,a,esc,volume,fmt,language,areaLabel} from './i18n.js';
 import {STRINGS,AI_STRINGS} from './copy.js';
 import {screen,navigate,home,homeKeys,languages,aiKeys,button,keyboard,back,ignoreDelete,APP_URL} from './ui.js';
 import {generate,aiHistory} from './ai.js';
@@ -16,10 +16,10 @@ import {demoScreen,demoSteps} from './demo.js';
 import {CROP_IDS} from './diagnosis.js';
 const appliedWaterPrompt=lang=>tr(lang,'Сколько воды подали? Например: 200 л или 0,2 м³. Число без единицы считается кубометрами.','Қанша су берілді? Мысалы: 200 л немесе 0,2 м³. Өлшем бірлігі көрсетілмесе, сан текше метр деп алынады.','How much water did you apply? Enter 200 L or 0.2 m³, for example. A number without a unit means cubic metres.');
 function appliedWaterM3(text){
- const match=/^([0-9]+(?:[.,][0-9]+)?)\s*(л|l|литр(?:а|ов)?|lit(?:re|er)s?|[мm][³3])$/iu.exec(text);
+ const match=/^([0-9]+(?:[.,][0-9]+)?)\s*(л|l|литр(?:а|ов)?|lit(?:re|er)s?|[мm][³3]|куб(?:а|ов|\.)?|текше метр)$/iu.exec(text);
  if(!match)return text;
  const [,amount,unit]=match;
- return Number(amount.replace(',','.'))/(/^[мm]/i.test(unit)?1:1000);
+ return Number(amount.replace(',','.'))/(/^([мm]|куб|текше)/i.test(unit)?1:1000);
 }
 const fieldButtons=(row,lang)=>keyboard([
  [button(t(lang,'btn_explain'),`explain:${row.id}`)],
@@ -63,7 +63,7 @@ export async function deliverCalculation(id,payload,expectedEpoch=null) {
 }
 async function fieldsScreen(id,lang,page=0,generation=null) {
  const fields=await list(id,'field',8,page*8);
- const rows=fields.map(f=>[button(`${needsCheck(f)?'🔔 ':''}${t(lang,'report_crop_'+f.payload.crop)} · ${fmt(parseField(f.payload).area_ha,6)} ha`,`field:${f.id}`)]);
+ const rows=fields.map(f=>[button(`${needsCheck(f)?'🔔 ':''}${t(lang,'report_crop_'+f.payload.crop)} · ${areaLabel(parseField(f.payload).area_ha,lang)}`,`field:${f.id}`)]);
  if(page>0||fields.length===8)rows.push([...(page>0?[button('‹',`fields:${page-1}`)]:[]),...(fields.length===8?[button('›',`fields:${page+1}`)]:[])]);
  rows.push([{text:t(lang,'btn_recalculate'),web_app:{url:APP_URL+'?lang='+lang}}],back(lang));
  await screen(id,fields.length?`<b>${esc(t(lang,'btn_fields'))}</b>`:tr(lang,'Пока нет сохранённых полей. Добавьте участок через расчёт.','Сақталған алқап жоқ. Есеп арқылы алқап қосыңыз.','No saved fields yet. Add a field using the calculator.'),keyboard(rows),generation);
@@ -168,7 +168,7 @@ export async function action(id,data,expectedEpoch=null) {
  if(type==='vote'){await feedback(id,value,data.split(':')[2]==='y',u.epoch);const row=await ownedField(id,value);return show(p(lang,'thanks')+'\n\n'+report(row,lang),fieldButtons(row,lang));}
  if(['field','explain','water','delete','confirmdelete','export'].includes(type)){
   const row=type==='field'?await refresh(id,value,null,null,u.epoch):['explain','water'].includes(type)?await refresh(id,value,null,null,u.epoch).catch(()=>ownedField(id,value)):await ownedField(id,value);  // explain and water use today's state when weather is reachable, else the saved row
-  if(type==='delete')return show(tr(lang,'Удалить это поле?','Бұл алқап жойылсын ба?','Delete this field?'),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));
+  if(type==='delete'){const name=`${t(lang,'report_crop_'+row.payload.crop)} · ${areaLabel(parseField(row.payload).area_ha,lang)}`;return show(tr(lang,`Удалить поле «${esc(name)}»? Его расчёты и записи поливов будут удалены.`,`«${esc(name)}» алқабы жойылсын ба? Оның есептері мен суару жазбалары жойылады.`,`Delete the field “${esc(name)}”? Its calculations and watering records will be deleted.`),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));}
   if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');await removeFieldReports(id,row.id);return fieldsScreen(id,lang,0,u.generation);}
   if(type==='water'){
    if(currentResult(row).status==='unsupported')return show(report(row,lang),fieldButtons(row,lang));
@@ -208,6 +208,12 @@ export async function callback(q,ctx) {
    return fresh.mode==='ai'?screen(id,esc(aiIntro(fresh.lang)),aiKeys(fresh.lang),fresh.generation):home(id,fresh.lang,fresh.generation);
   }
   if(!['not_found','season_ended','weather','busy','not_applicable','bad_level'].includes(e.message))throw e;
+  if(e.message==='season_ended'){
+   // Retrying never helps here: the crop's season is over. Offer a new calculation or removing the field.
+   const fid=/^(?:field|explain|water|soil|soilset|vote):(\d+)/.exec(data)?.[1];
+   return screen(id,tr(u.lang,'Сезон этой культуры на этом поле закончился, расчёт полива больше не нужен. Начните новый расчёт для следующей посадки или удалите поле.','Бұл алқаптағы дақылдың маусымы аяқталды, суару есебі енді қажет емес. Келесі егіске жаңа есеп бастаңыз немесе алқапты жойыңыз.','The season of this crop on this field is over, so no irrigation advice is needed. Start a new calculation for the next planting or delete the field.'),
+    keyboard([[button(tr(u.lang,'Новый расчёт','Жаңа есеп','New calculation'),'plan')],...(fid?[[button(tr(u.lang,'Удалить поле','Алқапты жою','Delete field'),`delete:${fid}`)]]:[]),[button(t(u.lang,'btn_fields'),'fields')],back(u.lang)]));
+  }
   await screen(id,tr(u.lang,'Не удалось открыть актуальный расчёт. Вернитесь к списку полей или повторите позже.','Жаңа есеп ашылмады. Алқаптар тізіміне оралыңыз немесе кейін қайталаңыз.','Could not open a current calculation. Return to your fields or try again later.'),keyboard([[button(t(u.lang,'btn_fields'),'fields')],back(u.lang)]));}
 }
 function matchingButton(text){
@@ -253,21 +259,22 @@ export async function message(m,ctx) {
   try{
    const row=await ownedField(id,u.water.id);
    if(currentResult(row).status==='unsupported'){u=await navigate(id,'home',u.epoch);return screen(id,report(row,u.lang),fieldButtons(row,u.lang),u.generation);}
-   const volume=appliedWaterM3(text);let f;
-   try{f=await waterField(id,u.water.id,volume,u.water.expected,u.water.revision,u.epoch);}
+   const amount=appliedWaterM3(text);let f;
+   try{f=await waterField(id,u.water.id,amount,u.water.expected,u.water.revision,u.epoch);}
    catch(e){
     // The balance moved (forecast refresh, new day) between the tap and the typed volume. The farmer has already watered,
     // so record the volume on the current state once instead of dropping it; the update receipt still blocks redelivery.
     if(e.message!=='balance_changed')throw e;
-    const now=await ownedField(id,u.water.id);f=await waterField(id,u.water.id,volume,now.deficit,now.revision,u.epoch);
+    const now=await ownedField(id,u.water.id);f=await waterField(id,u.water.id,amount,now.deficit,now.revision,u.epoch);
    }
-   u=await navigate(id,'home',u.epoch);return screen(id,report(f,u.lang),fieldButtons(f,u.lang),u.generation);
+   const given=volume(f.events.at(-1).applied_m3,u.lang),ok=tr(u.lang,`✅ Записан полив: ${given}`,`✅ Суару жазылды: ${given}`,`✅ Watering recorded: ${given}`);
+   u=await navigate(id,'home',u.epoch);return screen(id,esc(ok)+'\n\n'+report(f,u.lang),fieldButtons(f,u.lang),u.generation);
   }catch(e){
    if(e.message==='unsupported'){const row=await ownedField(id,u.water.id);u=await navigate(id,'home',u.epoch);return screen(id,report(row,u.lang),fieldButtons(row,u.lang),u.generation);}
    const note=e.message==='balance_changed'?tr(u.lang,'Баланс изменился. Откройте поле снова.','Баланс өзгерді. Алқапты қайта ашыңыз.','The balance changed. Reopen the field.')
     :e.message==='volume_implausible'?tr(u.lang,'Это слишком много воды для одного полива на этом поле. Проверьте единицы: 200 л или 0,2 м³ (число без единицы считается кубометрами).','Бұл осы алқапқа бір суаруға тым көп су. Өлшемді тексеріңіз: 200 л немесе 0,2 м³ (өлшемсіз сан текше метр болып саналады).','That is too much water for one watering on this field. Check the unit: 200 L or 0.2 m³ (a number without a unit means cubic metres).')
     :e.message==='busy'?tr(u.lang,'Поле занято, попробуйте ещё раз через несколько секунд.','Алқап бос емес, бірнеше секундтан кейін қайталаңыз.','The field is busy, try again in a few seconds.'):appliedWaterPrompt(u.lang);
-   return screen(id,note,keyboard([back(u.lang)]));
+   return screen(id,note,keyboard([[button(tr(u.lang,'Открыть поле','Алқапты ашу','Open the field'),`field:${u.water.id}`)],back(u.lang)]));
   }
  }
  if(u.mode!=='ai'){
@@ -283,7 +290,7 @@ export async function message(m,ctx) {
   if(result.ok&&!await ignoreDelete(id,m.message_id))await rememberMessage(id,m.message_id,m.date);
  }catch(e){
   const known=['large_image','bad_image','long_text','busy','cooldown','daily_limit','quota','configuration','not_configured','no_answer','unsupported'];
-  const answer=e.message==='off_topic'?tr(u.lang,'С этим не помогу, зато могу подсказать по растениям, поливу и Su-Tech 🌱 Что хочешь узнать?','Бұл сұраққа көмектесе алмаймын, бірақ өсімдік, суару және Su-Tech туралы айта аламын 🌱 Не білгің келеді?','That’s outside my area, but I can help with plants, watering and Su-Tech 🌱 What would you like to know?'):a(u.lang,known.includes(e.message)?e.message:'unavailable');
+  const answer=e.message==='off_topic'?tr(u.lang,'С этим не помогу, зато могу подсказать по растениям, поливу и Su-Tech 🌱 Что вы хотите узнать?','Бұл сұраққа көмектесе алмаймын, бірақ өсімдік, суару және Su-Tech туралы айта аламын 🌱 Не білгіңіз келеді?','That’s outside my area, but I can help with plants, watering and Su-Tech 🌱 What would you like to know?'):a(u.lang,known.includes(e.message)?e.message:'unavailable');
   await screen(id,esc(answer),aiKeys(u.lang),u.generation);
  }
 }

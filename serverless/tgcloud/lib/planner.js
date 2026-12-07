@@ -55,7 +55,11 @@ export function accept(key,raw,values,now=Date.now()) {
  }
  if(key==='greenhouse_et0')return {[key]:raw==='skip'?null:number(raw,key,0,50)};
  if(key==='pump'&&raw==='skip')return {power_price:null,pump_power_kw:null,pump_productivity_m3h:null};
- const nums=String(raw).trim().replaceAll(';',' ').split(/\s+/);
+ // "47.12345, 51.88765" as copied from Google or Yandex Maps: a comma followed by a space separates the numbers
+ // (a decimal comma is never followed by a space); "47.1,51.8" with dots is also two numbers.
+ let text=String(raw).trim().replaceAll(';',' ').replace(/,\s+/g,' ');
+ if(key==='location')text=text.replace(/^(-?\d+\.\d+),(-?\d+\.\d+)$/,'$1 $2');
+ const nums=text.split(/\s+/);
  if(key==='location'&&nums.length===2)return {latitude:number(nums[0],'lat',-90,90),longitude:number(nums[1],'lon',-180,180)};
  if(key==='custom'&&nums.length===3)return {custom_kc:number(nums[0],'kc',.05,2),custom_root_depth:number(nums[1],'zr',.05,3),custom_p:number(nums[2],'p',.1,.8)};
  if(key==='pump'&&nums.length===3)return {power_price:number(nums[0],'tariff',0,10000),pump_power_kw:number(nums[1],'power',.000001,100000),pump_productivity_m3h:number(nums[2],'flow',.000001,1e6)};

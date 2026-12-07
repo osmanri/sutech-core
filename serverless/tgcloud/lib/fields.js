@@ -187,7 +187,7 @@ export async function card(id,fieldId) {
 }
 export function report(row,lang,details=false) {
   const field=parseField(row.payload),r=currentResult(row);
-  const state={critical:tr(lang,'Полив нужен: запас влаги ниже порога','Суару қажет: ылғал қоры шектен төмен','Water now: moisture is below the threshold'),
+  const state={critical:tr(lang,'⚠️ Полейте сегодня: растениям уже не хватает воды','⚠️ Бүгін суарыңыз: өсімдіктерге су жетпей жатыр','⚠️ Water today: the plants are already short of water'),
     irrigate:tr(lang,'Сегодня нужен полив','Бүгін суару қажет','Irrigation is needed today'),
     deferred:tr(lang,'Сегодня можно не поливать','Бүгін суармаса болады','No irrigation needed today'),rice:tr(lang,'Расчёт для риса','Күрішке арналған есеп','Rice water estimate'),unsupported:tr(lang,'Совет по поливу не выдаётся','Суару кеңесі берілмейді','No irrigation advice is given')}[r.status];
   let s=`<b>${esc(state)}</b>\n${esc(t(lang,'report_crop_'+field.crop))} · ${fmt(field.area_ha,6)} ${tr(lang,'га','га','ha')}\n${esc(row.last_day)} · ${esc(row.weather.timezone??'')}\n\n`;
