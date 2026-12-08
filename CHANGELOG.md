@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased, 8 December
+
+- Research: the main study also runs on Open-Meteo, the weather source the bot uses (`research/results/open-meteo/`). Seasonal ET0 there is 7 % lower on average than NASA POWER (12 % in Turkestan); water saving at equal yield is 18–28 % instead of 19–31 %, still in 25 of 25 seasons, and absolute volumes are about 10 % lower. Comparison table: `research/results/et0_openmeteo.md`. Both sources are reanalysis, not weather stations.
+
 ## Unreleased, 7 December
 
 - English greenhouse pilot deck (`Su-Tech-Greenhouse-EN.pptx`/`.pdf`) rebuilt: the evidence slide now says 19–31 % model saving (engine `fao56.10`, model results, not field measurements) instead of 15–28 %. The PDF is exported with LibreOffice (Aptos font substituted), not PowerPoint.

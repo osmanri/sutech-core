@@ -16,6 +16,11 @@
 - Слабое место 6: `research/kc_climate_check.py` считает поправку Kc по ур. 62 на погоде исследования: +5,8…+13,3 % (хлопок), +6,1…+12,8 % (кукуруза), внутри проверенного ±15 %. Тест `tests/test_kc_climate_check.py`, обновлены LIMITATIONS и WEAK_SPOTS. Движок и результаты исследования не менялись.
 - Open-Meteo из среды закрыт (403 прокси), сверка ET0 со станцией по-прежнему невозможна.
 
+## 2026-12-08 (сессия с владельцем в чате), ветка claude/auto-2026-12-07-weak-spots
+
+- Слабое место 4: основная серия пересчитана на архиве Open-Meteo (источник бота), `research/results/open-meteo/`; сезонные суммы ET0 сравнены в `research/et0_openmeteo.py` → `research/results/et0_openmeteo.md`. Open-Meteo в среднем на 7 % ниже NASA POWER (Туркестан −12 %), экономия 18–28 % вместо 19–31 %, 25 из 25 сезонов. Документы: `research/README.md`, `LIMITATIONS.md`, `WEAK_SPOTS.md`, CHANGELOG. Проверено: тест `tests/test_et0_openmeteo.py`, `python3 run_tests.py` 394 OK (1 пропуск).
+- Не сделано: сверка с метеостанцией (нет ряда), цифры на слайдах и в заявках остаются на NASA POWER с оговоркой.
+
 ## 2026-12-07 (сессия с владельцем в чате), ветка claude/auto-2026-12-07-weak-spots
 
 - Сайт (`sutech-frontend`, ветка `claude/auto-2026-12-07-weak-spots`, коммит deb7079, в main не влито): `data/results.json` от движка fao56.10 (совпал байт в байт с `research/export_web.py`), текст про ошибки модели на странице «О проекте» на трёх языках. Тесты сайта прошли.
