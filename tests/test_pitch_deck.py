@@ -78,5 +78,13 @@ class PitchDeckNumbers(unittest.TestCase):
         self.assertLessEqual(used - {"split"}, {p["name"] for p in photos})
 
 
+class GreenhouseDeckNumbers(unittest.TestCase):
+    def test_greenhouse_deck_uses_current_engine_numbers(self):
+        src = read("greenhouse-en.cjs")
+        self.assertNotIn("15–28", src)           # fao56.6 figure, replaced on 8 December 2026
+        self.assertIn("19–31%", src)
+        self.assertIn("not field measurements", src)
+
+
 if __name__ == "__main__":
     unittest.main()

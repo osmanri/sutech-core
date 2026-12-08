@@ -2,6 +2,12 @@
 
 Новые записи сверху. Каждая: дата, ветка, что сделано, чем проверено, что дальше, что заблокировано.
 
+## 2026-12-08 (второй ночной запуск), ветка claude/auto-2026-12-07-weak-spots (PR #76)
+
+- Продолжил в ветке PR #76, `main` влит (изменений нет). Сеть как раньше: infomatrix.asia, waterproject.miras.kz, Open-Meteo, Wikimedia закрыты прокси (403), поэтому сроки 2027, сверка ET0 и новые фото недоступны.
+- Сверка чисел после пересчёта: поиск устаревших «15–28 %» и `fao56.6` по репозиторию. Устарела только английская колода для теплицы `Su-Tech-Greenhouse-EN.pptx/.pdf` (слайд «Evidence»). Пересобрана из `deck-src/greenhouse-en.cjs` (pptxgenjs 3.12.0): «19–31 % model water savings (engine fao56.10) … model results, not field measurements». PDF выгружен LibreOffice, шрифт Aptos заменён, слайд просмотрен глазами; владельцу при желании выгрузить PDF из PowerPoint. Тест `GreenhouseDeckNumbers` в `tests/test_pitch_deck.py` (8 тестов OK), строка в CHANGELOG.
+- Задача 7 ROADMAP (Task из READINESS_PLAN): в `docs/READINESS_PLAN.md` все десять Task уже записаны как выполненные; новых открытых слабых Task не нашёл, кроме Canva-колоды (см. «Отложено»). Галочку не ставлю: проверку условий готовности по Task 6 (CI с сайтом) отсюда сделать нельзя.
+
 ## 2026-12-08 (ночной запуск), ветка claude/auto-2026-12-07-weak-spots (PR #76)
 
 - Продолжил в ветке PR #76 (там вся незавершённая работа), влил свежий `main`, push прошёл. Python-тесты: 383 OK, 1 пропуск (в среде пришлось поставить `bot/requirements.txt`: без aiohttp/aiogram 33 теста не импортируются, это не дефект кода).
@@ -47,10 +53,10 @@
 
 ## Отложено (актуально после второго запуска; прежний список первого запуска заменён)
 
-- Пересборка PPTX/PDF колоды: источники готовы, нужны фото-материалы (`m/`, `img/` из `process2.py`, нужен интернет к Wikimedia), шрифты Manrope/Inter и навык pptx. С чего: `OUT=static.pptx node deck7.js <путь-к-навыку>`, затем `animate.py`; после этого заменить `docs/pitch/files/Su-Tech*.pdf/pptx`. Пока колоду жюри не показывать.
+- Колода `Su-Tech.pptx/.pdf` пересобрана 7 декабря (`build_deck.py`), этот пункт закрыт. Осталось: Canva-версия `Su-Tech-Canva.pptx` не пересобрана и содержит старые цифры, жюри не показывать (`prep_canva.py`, `deck-canva.js`).
 - Скобки в колоде, известные только владельцу: место и сроки опыта, стоимость стенда, наставник, участники команды, цены CropX.
 - Infomatrix: черновик пакета есть (`docs/autopilot/infomatrix/`); категория, сроки и критерии 2027 не найдены, владельцу сверить с infomatrix.asia.
-- Solve for Tomorrow: черновик заявки не сделан. Junior Water Prize: сверить с Положением 2027 («2027.pdf» на waterproject.miras.kz/ru/).
+- Solve for Tomorrow: черновик есть (`docs/autopilot/solve-for-tomorrow/`). Junior Water Prize: сверить с Положением 2027 («2027.pdf» на waterproject.miras.kz/ru/).
 - Задача 7 ROADMAP (закрытие Task из READINESS_PLAN): не начата.
 - Сайт: скопировать `docs/autopilot/site-data/results.json` в `data/results.json` репозитория `sutech-frontend` (там же обновить тексты с цифрами 19–31 %).
 - Слабое место 6, остаток: поправка p (сноска табл. 22), проверка высот растений по табл. 12; добавлять ли ур. 62 в движок, решает владелец (тогда пересчёт исследования отдельной задачей).
