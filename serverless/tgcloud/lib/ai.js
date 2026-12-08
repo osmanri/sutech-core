@@ -1,5 +1,5 @@
 import {fetch,api} from 'sdk';
-import {get,putGuarded,list,lock,unlock,setting,reserveAI,user,saveUser,ownerState,nonce} from './store.js';
+import {get,putGuarded,list,lock,unlock,setting,reserveAI,releaseAI,user,saveUser,ownerState,nonce} from './store.js';
 import {inScope} from './scope.js';
 import {PROMPTS} from './knowledge.js';
 import {screen,aiKeys} from './ui.js';
@@ -16,6 +16,36 @@ export function imageMime(bytes){
  if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';
  if([137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x))return 'image/png';
  throw new Error('bad_image');
+}
+// Photos sent as files keep EXIF (often with GPS). The AI needs only the pixels: drop JPEG APP1 (EXIF/XMP) and APP13 (IPTC)
+// segments and PNG text/EXIF chunks. Anything that does not parse cleanly is returned unchanged.
+export function stripMetadata(bytes){
+ try{
+  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+  if(b[0]===255&&b[1]===216){
+   const out=[b.subarray(0,2)];let i=2;
+   while(i+4<=b.length&&b[i]===255){
+    const marker=b[i+1];
+    if(marker===0xDA){out.push(b.subarray(i));i=b.length;break;}    // start of scan: the rest is image data
+    const len=(b[i+2]<<8)|b[i+3];if(len<2||i+2+len>b.length)return bytes;
+    if(marker!==0xE1&&marker!==0xED)out.push(b.subarray(i,i+2+len));
+    i+=2+len;
+   }
+   if(i!==b.length)return bytes;
+   const total=out.reduce((n,x)=>n+x.length,0),r=new Uint8Array(total);let o=0;for(const x of out){r.set(x,o);o+=x.length;}return r;
+  }
+  if(b[0]===137&&b[1]===80){
+   const out=[b.subarray(0,8)];let i=8;
+   while(i+12<=b.length){
+    const len=((b[i]<<24)>>>0)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3],type=String.fromCharCode(b[i+4],b[i+5],b[i+6],b[i+7]);
+    if(i+12+len>b.length)return bytes;
+    if(!['eXIf','tEXt','iTXt','zTXt'].includes(type))out.push(b.subarray(i,i+12+len));
+    i+=12+len;if(type==='IEND')break;
+   }
+   const total=out.reduce((n,x)=>n+x.length,0),r=new Uint8Array(total);let o=0;for(const x of out){r.set(x,o);o+=x.length;}return r;
+  }
+ }catch{/* fall through */}
+ return bytes;
 }
 export async function providerReply({key,model,text,lang,history=[],image=null,deep=false,evidence=''}) {
  if(!/^[A-Za-z0-9._-]+$/.test(model??''))throw new Error('configuration');
@@ -53,8 +83,8 @@ export async function generate(id,text,lang,image=null,deep=false,expectedEpoch=
   const key=await setting('gemini_key');if(!key)throw new Error('not_configured');
   let model=await setting(deep?'gemini_deep_model':'gemini_model');
   if(session?.model!==model)history=[];
-  if(image)imageMime(image);
-  await reserveAI(id);
+  if(image){imageMime(image);image=stripMetadata(image);}
+  const ticket=await reserveAI(id);
   // A greeting must not consume the user's selected next-question deep mode.
   if(u.aiDeep){u.aiDeep=false;await saveUser(id,u);}
   await screen(id,esc(a(lang,image?'working':'thinking')),aiKeys(lang),generation);
@@ -68,7 +98,8 @@ export async function generate(id,text,lang,image=null,deep=false,expectedEpoch=
   catch(e){
    // One explicit transient failure can be retried. Unknown network failures,
    // expired responses, auth and quota errors must not start another request.
-   if(![500,502,503,504,...(deep?[400,404]:[])].includes(e.httpStatus))throw e;
+   // No answer reached the farmer, so the reservation is given back to the daily limit.
+   if(![500,502,503,504,...(deep?[400,404]:[])].includes(e.httpStatus)){await releaseAI(ticket).catch(()=>{});throw e;}
    if((await user(id)).generation!==generation)return {cancelled:true};
    if(Date.now()>=deadline)throw new Error('unavailable');
    if(deep){model=await setting('gemini_model');history=image?[]:session?.model===model?session.history:[];reply=await providerReply({key,model,text,lang,history,image,deep:false,evidence});reply.answer=a(lang,'deep_fallback')+'\n\n'+reply.answer;}

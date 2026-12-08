@@ -39,7 +39,7 @@ export function assumptions(row,field,r,lang) {
   if(stages&&row.payload.stage_days==null)lines.push(tr(lang,`Календарь стадий взят из каталога (${stages} дн.); уточните даты посадки.`,`Кезеңдер күнтізбесі каталогтан алынды (${stages} күн); егу күнін нақтылаңыз.`,`The stage calendar comes from the catalog (${stages} days); refine the planting date.`));
   lines.push(tr(lang,`Почва: ${esc(t(lang,'balance_soil_'+field.soil))}, доступная вода ${fmt(r.taw??0)} мм в слое корней.`,`Топырақ: ${esc(t(lang,'balance_soil_'+field.soil))}, тамыр қабатындағы қолжетімді су ${fmt(r.taw??0)} мм.`,`Soil: ${esc(t(lang,'balance_soil_'+field.soil))}, available water ${fmt(r.taw??0)} mm in the root layer.`));
   if(!field.saline||(field.water_ec==null&&field.soil_ec==null))lines.push(tr(lang,'Засоление не учитывается (анализов нет).','Тұздану ескерілмейді (талдау жоқ).','Salinity is not included (no analysis).'));
-  lines.push(tr(lang,`КПД полива ${fmt(m[1]*100)}% и порог технологии ${fmt(m[0])} мм: выбор проекта.`,`Суару ПӘК-і ${fmt(m[1]*100)}% және технология шегі ${fmt(m[0])} мм: жоба таңдауы.`,`Irrigation efficiency ${fmt(m[1]*100)}% and technology threshold ${fmt(m[0])} mm are project choices.`));
+  lines.push(tr(lang,`КПД полива ${fmt(m[1]*100)}% и минимальная норма ${fmt(m[0])} мм приняты Su-Tech для этого способа полива, на вашем поле не измерены.`,`Суару ПӘК-і ${fmt(m[1]*100)}% және ең аз норма ${fmt(m[0])} мм осы суару тәсіліне Su-Tech қабылдаған, сіздің алқапта өлшенбеген.`,`Irrigation efficiency ${fmt(m[1]*100)}% and the minimum dose ${fmt(m[0])} mm are Su-Tech defaults for this irrigation method, not measured on your field.`));
   lines.push(tr(lang,'Дождь меньше 5 мм не учитывается, иначе 75%: правило проекта.','5 мм-ден аз жауын ескерілмейді, әйтпесе 75%: жоба ережесі.','Rain under 5 mm is ignored, otherwise 75%: a project rule.'));
   if(field.field_type==='greenhouse'&&field.greenhouse_et0==null)lines.push(tr(lang,'Теплица: ET₀ = 0,70 от уличного (допущение, в теплицах не проверено).','Жылыжай: ET₀ = сыртқының 0,70 бөлігі (болжам, жылыжайда тексерілмеген).','Greenhouse: ET₀ = 0.70 of the outdoor value (an assumption, not checked in greenhouses).'));
   if(!latestCheck(row))lines.push(tr(lang,'Начальная влажность взята по вашему ответу; проверок руками ещё не было.','Бастапқы ылғал сіздің жауабыңыз бойынша алынды; қолмен тексеру әлі болған жоқ.','The starting moisture is your answer; there has been no hand check yet.'));
@@ -50,7 +50,7 @@ export function sources(field,lang) {
   const crop=field.crop==='rice'||field.crop==='other'?tr(lang,'Культура: значения вводит пользователь или упрощённый расчёт риса.','Дақыл: мәндерді пайдаланушы енгізеді немесе күрішке жеңілдетілген есеп.','Crop: values entered by the user, or the simplified rice routine.')
     :st==='FAO-56'?tr(lang,'Культура: Kc, p, корни и стадии из таблиц FAO-56.','Дақыл: Kc, p, тамыр және кезеңдер FAO-56 кестелерінен.','Crop: Kc, p, roots and stages from the FAO-56 tables.')
     :tr(lang,'Культура: Kc, p и корни из таблиц FAO-56; календарь стадий выбран проектом.','Дақыл: Kc, p және тамыр FAO-56 кестелерінен; кезеңдер күнтізбесін жоба таңдады.','Crop: Kc, p and roots from the FAO-56 tables; the stage calendar is the project’s own.');
-  return [crop,tr(lang,'Баланс воды: FAO-56, глава 8. Почвы: таблица 19. Метод и сверка: docs/METHOD.md, docs/COEFFICIENT_CHECK.md.','Су балансы: FAO-56, 8-тарау. Топырақтар: 19-кесте. Әдіс пен салыстыру: docs/METHOD.md, docs/COEFFICIENT_CHECK.md.','Water balance: FAO-56 chapter 8. Soils: Table 19. Method and check: docs/METHOD.md, docs/COEFFICIENT_CHECK.md.')];
+  return [crop,tr(lang,'Источник: методика ФАО-56 (глава 8 — баланс воды, таблица 19 — почвы).','Дереккөз: ФАО-56 әдістемесі (8-тарау — су балансы, 19-кесте — топырақтар).','Source: the FAO-56 method (chapter 8 for the water balance, Table 19 for soils).')];
 }
 // What would change if the real crop or soil differed from the table (no new simulation: the same arithmetic on today's numbers).
 export function sensitivity(field,r,lang) {
@@ -83,7 +83,7 @@ export function firstDayNote(field,r,lang) {
 // The numbers behind the advice, labelled the way an agronomist reads them.
 export function detailsBlock(row,field,r,lang) {
   const stage=(STAGE[field.stage]??STAGE.custom)[{ru:0,kz:1,en:2}[lang]??0];
-  const L=[`<b>FAO-56</b>`,
+  const L=[`<b>${tr(lang,'Для агронома: числа FAO-56','Агрономға: FAO-56 сандары','For an agronomist: FAO-56 numbers')}</b>`,
     `${tr(lang,'Стадия','Кезең','Stage')}: ${stage} · ${tr(lang,'день','күн','day')} ${field.day} · ${tr(lang,'корни','тамыр','roots')} ${fmt(field.zr,2)} ${tr(lang,'м','м','m')}`,
     `${tr(lang,'Почва','Топырақ','Soil')}: ${esc(t(lang,'balance_soil_'+field.soil))}`,
     `ET₀: ${r1(r.et0)} ${MMD(lang)} · ${tr(lang,'осадки','жауын-шашын','rain')}: ${r1(r.rain)} ${MM(lang)}`,

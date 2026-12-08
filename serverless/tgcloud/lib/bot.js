@@ -1,6 +1,6 @@
 import {api,db,InputFile} from 'sdk';
-import {user,saveUser,get,putGuarded,list,remove,ownerId,eraseUserData} from './store.js';
-import {tr,t,a,esc,volume,fmt,language} from './i18n.js';
+import {user,saveUser,get,putGuarded,list,remove,removeFieldReports,ownerId,eraseUserData} from './store.js';
+import {tr,t,a,esc,volume,fmt,language,areaLabel} from './i18n.js';
 import {STRINGS,AI_STRINGS} from './copy.js';
 import {screen,navigate,home,homeKeys,languages,aiKeys,button,keyboard,back,ignoreDelete,APP_URL} from './ui.js';
 import {generate,aiHistory} from './ai.js';
@@ -16,20 +16,24 @@ import {demoScreen,demoSteps} from './demo.js';
 import {CROP_IDS} from './diagnosis.js';
 const appliedWaterPrompt=lang=>tr(lang,'Сколько воды подали? Например: 200 л или 0,2 м³. Число без единицы считается кубометрами.','Қанша су берілді? Мысалы: 200 л немесе 0,2 м³. Өлшем бірлігі көрсетілмесе, сан текше метр деп алынады.','How much water did you apply? Enter 200 L or 0.2 m³, for example. A number without a unit means cubic metres.');
 function appliedWaterM3(text){
- const match=/^([0-9]+(?:[.,][0-9]+)?)\s*(л|l|литр(?:а|ов)?|lit(?:re|er)s?|[мm][³3])$/iu.exec(text);
+ const match=/^([0-9]+(?:[.,][0-9]+)?)\s*(л|l|литр(?:а|ов)?|lit(?:re|er)s?|[мm][³3]|куб(?:а|ов|\.)?|текше метр)$/iu.exec(text);
  if(!match)return text;
  const [,amount,unit]=match;
- return Number(amount.replace(',','.'))/(/^[мm]/i.test(unit)?1:1000);
+ return Number(amount.replace(',','.'))/(/^([мm]|куб|текше)/i.test(unit)?1:1000);
 }
 const fieldButtons=(row,lang)=>keyboard([
- [button(t(lang,'btn_explain'),`explain:${row.id}`)],
- [button(p(lang,'useful'),`vote:${row.id}:y`),button(p(lang,'unhelpful'),`vote:${row.id}:n`)],
+ // Daily actions first; rarely used ones live in "Field settings" so the advice stays visible on small phones.
  ...(currentResult(row).gross_m3>0?[[button(tr(lang,'Отметить полив','Суаруды белгілеу','Record watering'),`water:${row.id}`)]]:[]),
  ...(parseField(row.payload).crop!=='rice'?[[button(tr(lang,'Проверил влажность почвы','Топырақ ылғалын тексердім','I checked the soil moisture'),`soil:${row.id}`)]]:[]),
+ [button(t(lang,'btn_explain'),`explain:${row.id}`)],
+ [button(p(lang,'useful'),`vote:${row.id}:y`),button(p(lang,'unhelpful'),`vote:${row.id}:n`)],
+ [button(tr(lang,'⚙️ Настройки поля','⚙️ Алқап баптаулары','⚙️ Field settings'),`fieldsettings:${row.id}`)],
+ [button(t(lang,'btn_fields'),'fields')],back(lang)]);
+const fieldSettingsButtons=(row,lang)=>keyboard([
  [button(t(lang,'btn_field_update'),`field:${row.id}`),button(t(lang,'btn_export_field'),`export:${row.id}`)],
  [button(tr(lang,'🧑‍🌾 Режим эксперта','🧑‍🌾 Сарапшы режимі','🧑‍🌾 Expert mode'),`expert:${row.id}`)],
  [button(tr(lang,'Удалить поле','Алқапты жою','Delete field'),`delete:${row.id}`)],
- [button(t(lang,'btn_fields'),'fields')],back(lang)]);
+ [button(tr(lang,'‹ К полю','‹ Алқапқа','‹ Back to the field'),`field:${row.id}`)]]);
 const NAME={p:['p (доля доступной воды до стресса)','p (күйзеліске дейінгі қолжетімді су үлесі)','p (share of available water before stress)'],root_depth:['Глубина корней, м','Тамыр тереңдігі, м','Root depth, m'],kc_factor:['Множитель Kc','Kc көбейткіші','Kc multiplier']};
 export async function expertScreen(id,lang,row,show,notice='') {
  const f=parseField(row.payload);
@@ -57,15 +61,16 @@ export async function deliverCalculation(id,payload,expectedEpoch=null) {
  } catch(e) {
   if(e.message==='stale')return {ok:false,bot_replied:true,cancelled:true};
   const recoverable=e.message==='weather'||e.message==='busy';
-  await screen(id,recoverable?tr(u.lang,'Сейчас не удалось получить погоду. Ввод сохранён — можно повторить.','Ауа райын алу мүмкін болмады. Енгізілген деректер сақталды — қайталауға болады.','Weather is unavailable. Your inputs are saved; you can retry.'):tr(u.lang,'Проверьте параметры участка: культуру, возраст, площадь и координаты.','Алқап параметрлерін тексеріңіз: дақыл, жас, аудан және координаттар.','Check the crop, age, area and coordinates.'),keyboard([[button(tr(u.lang,'Повторить','Қайталау','Retry'),'retry')],back(u.lang)]),generation);
+  if(!recoverable&&e.message!=='too_many_fields')console.error('calculation failed:',e?.name,e?.message);  // no inputs or ids: for support, not for profiling
+  await screen(id,recoverable?tr(u.lang,'Сейчас не удалось получить погоду. Ввод сохранён — можно повторить.','Ауа райын алу мүмкін болмады. Енгізілген деректер сақталды — қайталауға болады.','Weather is unavailable. Your inputs are saved; you can retry.'):e.message==='too_many_fields'?tr(u.lang,'Достигнут предел в 100 полей. Удалите ненужные поля и повторите.','100 алқап шегіне жетті. Қажетсіздерін жойып, қайталаңыз.','The limit of 100 fields is reached. Delete fields you no longer need and try again.'):tr(u.lang,'Проверьте параметры участка: культуру, возраст, площадь и координаты.','Алқап параметрлерін тексеріңіз: дақыл, жас, аудан және координаттар.','Check the crop, age, area and coordinates.'),keyboard([recoverable?[button(tr(u.lang,'Повторить','Қайталау','Retry'),'retry')]:[button(tr(u.lang,'Ввести данные заново','Деректерді қайта енгізу','Enter the data again'),'plan')],back(u.lang)]),generation);  // retrying the same invalid data cannot help
   return {ok:false,bot_replied:true,recoverable};
  }
 }
 async function fieldsScreen(id,lang,page=0,generation=null) {
  const fields=await list(id,'field',8,page*8);
- const rows=fields.map(f=>[button(`${needsCheck(f)?'🔔 ':''}${t(lang,'report_crop_'+f.payload.crop)} · ${fmt(parseField(f.payload).area_ha,6)} ha`,`field:${f.id}`)]);
+ const rows=fields.map(f=>[button(`${needsCheck(f)?'🔔 ':''}${t(lang,'report_crop_'+f.payload.crop)} · ${areaLabel(parseField(f.payload).area_ha,lang)}`,`field:${f.id}`)]);
  if(page>0||fields.length===8)rows.push([...(page>0?[button('‹',`fields:${page-1}`)]:[]),...(fields.length===8?[button('›',`fields:${page+1}`)]:[])]);
- rows.push([{text:t(lang,'btn_recalculate'),web_app:{url:APP_URL+'?lang='+lang}}],back(lang));
+ rows.push([button(tr(lang,'➕ Добавить поле','➕ Алқап қосу','➕ Add a field'),'plan')],back(lang));  // the same entry as "Calculate irrigation" on the main menu
  await screen(id,fields.length?`<b>${esc(t(lang,'btn_fields'))}</b>`:tr(lang,'Пока нет сохранённых полей. Добавьте участок через расчёт.','Сақталған алқап жоқ. Есеп арқылы алқап қосыңыз.','No saved fields yet. Add a field using the calculator.'),keyboard(rows),generation);
 }
 async function historyScreen(id,lang,page=0,generation=null) {
@@ -129,7 +134,7 @@ export async function action(id,data,expectedEpoch=null) {
   return show(esc([row.crop_name,row.area_text,row.irrigation_text,row.volume_text,row.savings_text].filter(Boolean).join('\n')),keyboard([[button(t(lang,'btn_history'),'history')],back(lang)]));
  }
  if(data==='demo'||data==='demo:steps'){const d=data==='demo'?demoScreen(lang):demoSteps(lang);return show(d.text,d.markup);}
- if(data==='more')return show(tr(lang,'Настройки и помощь','Баптаулар мен көмек','Settings and help'),keyboard([[button(t(lang,'btn_lang'),'languages'),button(t(lang,'btn_help'),'help')],[button(t(lang,'btn_about'),'about'),button(p(lang,'join'),'pilot')],[button(tr(lang,'Демо для жюри','Қазылар үшін демо','Jury demo'),'demo'),button(tr(lang,'🔒 Мои данные','🔒 Деректерім','🔒 My data'),'privacy')],back(lang)]));
+ if(data==='more')return show(tr(lang,'Настройки и помощь','Баптаулар мен көмек','Settings and help'),keyboard([[button(t(lang,'btn_lang'),'languages'),button(t(lang,'btn_help'),'help')],[button(t(lang,'btn_about'),'about'),button(p(lang,'join'),'pilot')],[button(tr(lang,'🔒 Мои данные','🔒 Деректерім','🔒 My data'),'privacy')]  /* the jury demo stays reachable by /demo and a deep link */,back(lang)]));
  if(data==='privacy')return show(tr(lang,'<b>Какие данные хранит Su-Tech</b>\n• Ваш номер в Telegram и язык.\n• Поля: культура, площадь, почва, способ полива, точка на карте, отметки о поливе и проверке влажности.\n• Расчёты и погода за эти дни.\n• Запросы к ИИ-агроному на время обработки; в историю чата попадают ваши вопросы и ответы.\n\nКоординаты уходят в Open-Meteo за погодой, вопросы и фото ИИ-агроному в Google Gemini. Данные не продаются и не передаются рекламным сервисам.\n\nКнопка ниже удаляет поля, историю, отзывы и настройки. Для суточного лимита остаются отметки запросов за 24 часа; для защиты от возврата удалённых данных — ваш номер Telegram и минимальная служебная отметка без содержимого. Полная политика: сайт, страница «Конфиденциальность».','<b>Su-Tech қандай деректерді сақтайды</b>\n• Telegram нөміріңіз және тіл.\n• Алқаптар: дақыл, аудан, топырақ, суару тәсілі, картадағы нүкте, суару мен ылғал тексеру белгілері.\n• Осы күндердегі есептер мен ауа райы.\n• ЖИ-агрономға сұраулар өңдеу уақытында; чат тарихына сұрақтарыңыз бен жауаптар түседі.\n\nКоординаттар ауа райы үшін Open-Meteo-ға, сұрақтар мен фото ЖИ-агрономға Google Gemini-ге жіберіледі. Деректер сатылмайды және жарнама қызметтеріне берілмейді.\n\nТөмендегі түйме алқаптарды, тарихты, пікірлерді және баптауларды жояды. Тәуліктік лимит үшін соңғы 24 сағаттағы сұрау уақыттары, ал жойылған деректердің қайта оралуын болдырмау үшін Telegram нөміріңіз бен мазмұнсыз қызметтік белгі қалады. Толық саясат: сайт, «Құпиялылық» беті.','<b>What Su-Tech stores</b>\n• Your Telegram id and language.\n• Fields: crop, area, soil, irrigation method, map point, watering and soil-check marks.\n• Calculations and weather for those days.\n• AI agronomist requests while they are processed; your questions and answers enter the chat history.\n\nCoordinates go to Open-Meteo for weather, questions and photos to Google Gemini for the AI agronomist. Data is not sold and not shared with advertisers.\n\nThe button below deletes fields, history, feedback and settings. Request timestamps for the last 24 hours remain for the daily limit. Your Telegram id and a minimal service marker without content remain to prevent deleted data from returning. Full policy: the website, page “Privacy”.'),keyboard([[button(tr(lang,'🗑 Удалить мои данные','🗑 Деректерімді жою','🗑 Delete my data'),'wipe','danger')],back(lang)]));
  if(data==='wipe'){
   u.mode='wipe';await saveUser(id,u);
@@ -148,6 +153,8 @@ export async function action(id,data,expectedEpoch=null) {
     [button(t(lang,'btn_cancel'),`field:${row.id}`)]]));
   }
   if(!Object.hasOwn(SOIL_LEVELS,level))return home(id,lang,u.generation);
+  // Bring the field to today first: a tap on yesterday's message must not be recorded against yesterday's weather.
+  try{await refresh(id,fid,null,null,u.epoch);}catch(e){if(!['weather','busy'].includes(e.message))throw e;}
   const row=await checkMoisture(id,fid,level,null,u.epoch);
   return show(tr(lang,'✅ Баланс скорректирован по вашей проверке.','✅ Баланс сіздің тексеруіңіз бойынша түзетілді.','✅ Balance corrected from your check.')+'\n\n'+report(row,lang),fieldButtons(row,lang));
  }
@@ -164,10 +171,11 @@ export async function action(id,data,expectedEpoch=null) {
  }
  const [type,value]=data.split(':');
  if(type==='vote'){await feedback(id,value,data.split(':')[2]==='y',u.epoch);const row=await ownedField(id,value);return show(p(lang,'thanks')+'\n\n'+report(row,lang),fieldButtons(row,lang));}
- if(['field','explain','water','delete','confirmdelete','export'].includes(type)){
-  const row=type==='field'?await refresh(id,value,null,null,u.epoch):await ownedField(id,value);
-  if(type==='delete')return show(tr(lang,'Удалить это поле?','Бұл алқап жойылсын ба?','Delete this field?'),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));
-  if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');return fieldsScreen(id,lang,0,u.generation);}
+ if(['field','explain','water','delete','confirmdelete','export','fieldsettings'].includes(type)){
+  const row=type==='field'?await refresh(id,value,null,null,u.epoch):['explain','water'].includes(type)?await refresh(id,value,null,null,u.epoch).catch(()=>ownedField(id,value)):await ownedField(id,value);  // explain and water use today's state when weather is reachable, else the saved row
+  if(type==='fieldsettings')return show(tr(lang,`⚙️ Настройки поля «${esc(t(lang,'report_crop_'+row.payload.crop))} · ${areaLabel(parseField(row.payload).area_ha,lang)}»`,`⚙️ «${esc(t(lang,'report_crop_'+row.payload.crop))} · ${areaLabel(parseField(row.payload).area_ha,lang)}» алқабының баптаулары`,`⚙️ Settings of the field “${esc(t(lang,'report_crop_'+row.payload.crop))} · ${areaLabel(parseField(row.payload).area_ha,lang)}”`),fieldSettingsButtons(row,lang));
+  if(type==='delete'){const name=`${t(lang,'report_crop_'+row.payload.crop)} · ${areaLabel(parseField(row.payload).area_ha,lang)}`;return show(tr(lang,`Удалить поле «${esc(name)}»? Его расчёты и записи поливов будут удалены.`,`«${esc(name)}» алқабы жойылсын ба? Оның есептері мен суару жазбалары жойылады.`,`Delete the field “${esc(name)}”? Its calculations and watering records will be deleted.`),keyboard([[button(tr(lang,'Удалить','Жою','Delete'),`confirmdelete:${value}`),button(t(lang,'btn_cancel'),`field:${value}`)]]));}
+  if(type==='confirmdelete'){await remove(`field:${value}`,id,'field');await removeFieldReports(id,row.id);return fieldsScreen(id,lang,0,u.generation);}
   if(type==='water'){
    if(currentResult(row).status==='unsupported')return show(report(row,lang),fieldButtons(row,lang));
    u.mode='water';u.water={id:row.id,expected:row.deficit,revision:row.revision};await saveUser(id,u);
@@ -206,6 +214,12 @@ export async function callback(q,ctx) {
    return fresh.mode==='ai'?screen(id,esc(aiIntro(fresh.lang)),aiKeys(fresh.lang),fresh.generation):home(id,fresh.lang,fresh.generation);
   }
   if(!['not_found','season_ended','weather','busy','not_applicable','bad_level'].includes(e.message))throw e;
+  if(e.message==='season_ended'){
+   // Retrying never helps here: the crop's season is over. Offer a new calculation or removing the field.
+   const fid=/^(?:field|explain|water|soil|soilset|vote):(\d+)/.exec(data)?.[1];
+   return screen(id,tr(u.lang,'Сезон этой культуры на этом поле закончился, расчёт полива больше не нужен. Начните новый расчёт для следующей посадки или удалите поле.','Бұл алқаптағы дақылдың маусымы аяқталды, суару есебі енді қажет емес. Келесі егіске жаңа есеп бастаңыз немесе алқапты жойыңыз.','The season of this crop on this field is over, so no irrigation advice is needed. Start a new calculation for the next planting or delete the field.'),
+    keyboard([[button(tr(u.lang,'Новый расчёт','Жаңа есеп','New calculation'),'plan')],...(fid?[[button(tr(u.lang,'Удалить поле','Алқапты жою','Delete field'),`delete:${fid}`)]]:[]),[button(t(u.lang,'btn_fields'),'fields')],back(u.lang)]));
+  }
   await screen(id,tr(u.lang,'Не удалось открыть актуальный расчёт. Вернитесь к списку полей или повторите позже.','Жаңа есеп ашылмады. Алқаптар тізіміне оралыңыз немесе кейін қайталаңыз.','Could not open a current calculation. Return to your fields or try again later.'),keyboard([[button(t(u.lang,'btn_fields'),'fields')],back(u.lang)]));}
 }
 function matchingButton(text){
@@ -230,7 +244,7 @@ export async function message(m,ctx) {
   const entry=text.split(/\s+/)[1]??'',match=entry.match(/^(app|ai|pilot|demo|plan|pot)_(ru|kz|en)$/);
   if(match){u.lang=match[2];await saveUser(id,u);return action(id,match[1],u.epoch);}
   if(u.languageChosen||u.screen)return action(id,'home',u.epoch);
-  const initial=await navigate(id,'home',u.epoch);return screen(id,'Su-Tech\nРусский / Қазақша / English',languages(u.lang),initial.generation);
+  const initial=await navigate(id,'home',u.epoch);return screen(id,'<b>Su-Tech</b>\nРасчёт полива для вашего поля по погоде: когда поливать и сколько воды.\nАлқабыңызға ауа райы бойынша суару есебі: қашан және қанша су беру керек.\nIrrigation advice for your field from the weather: when to water and how much.\n\nВыберите язык · Тілді таңдаңыз · Choose a language',languages(u.lang,true),initial.generation);
  }
  const command=text.split(/\s|@/)[0].toLowerCase();
  const route=matchingButton(text)??({'/menu':'home','/exit':'home','/cancel':'home','/app':'app','/help':'help','/about':'about','/language':'languages','/ai':'ai','/newchat':'ai:new','/pilot':'pilot','/demo':'demo','/plan':'plan','/pot':'pot','/fields':'fields','/history':'history'}[command]);
@@ -251,10 +265,22 @@ export async function message(m,ctx) {
   try{
    const row=await ownedField(id,u.water.id);
    if(currentResult(row).status==='unsupported'){u=await navigate(id,'home',u.epoch);return screen(id,report(row,u.lang),fieldButtons(row,u.lang),u.generation);}
-   const f=await waterField(id,u.water.id,appliedWaterM3(text),u.water.expected,u.water.revision,u.epoch);u=await navigate(id,'home',u.epoch);return screen(id,report(f,u.lang),fieldButtons(f,u.lang),u.generation);
+   const amount=appliedWaterM3(text);let f;
+   try{f=await waterField(id,u.water.id,amount,u.water.expected,u.water.revision,u.epoch);}
+   catch(e){
+    // The balance moved (forecast refresh, new day) between the tap and the typed volume. The farmer has already watered,
+    // so record the volume on the current state once instead of dropping it; the update receipt still blocks redelivery.
+    if(e.message!=='balance_changed')throw e;
+    const now=await ownedField(id,u.water.id);f=await waterField(id,u.water.id,amount,now.deficit,now.revision,u.epoch);
+   }
+   const given=volume(f.events.at(-1).applied_m3,u.lang),ok=tr(u.lang,`✅ Записан полив: ${given}`,`✅ Суару жазылды: ${given}`,`✅ Watering recorded: ${given}`);
+   u=await navigate(id,'home',u.epoch);return screen(id,esc(ok)+'\n\n'+report(f,u.lang),fieldButtons(f,u.lang),u.generation);
   }catch(e){
    if(e.message==='unsupported'){const row=await ownedField(id,u.water.id);u=await navigate(id,'home',u.epoch);return screen(id,report(row,u.lang),fieldButtons(row,u.lang),u.generation);}
-   return screen(id,e.message==='balance_changed'?tr(u.lang,'Баланс изменился. Откройте поле снова.','Баланс өзгерді. Алқапты қайта ашыңыз.','The balance changed. Reopen the field.'):appliedWaterPrompt(u.lang),keyboard([back(u.lang)]));
+   const note=e.message==='balance_changed'?tr(u.lang,'Баланс изменился. Откройте поле снова.','Баланс өзгерді. Алқапты қайта ашыңыз.','The balance changed. Reopen the field.')
+    :e.message==='volume_implausible'?tr(u.lang,'Это слишком много воды для одного полива на этом поле. Проверьте единицы: 200 л или 0,2 м³ (число без единицы считается кубометрами).','Бұл осы алқапқа бір суаруға тым көп су. Өлшемді тексеріңіз: 200 л немесе 0,2 м³ (өлшемсіз сан текше метр болып саналады).','That is too much water for one watering on this field. Check the unit: 200 L or 0.2 m³ (a number without a unit means cubic metres).')
+    :e.message==='busy'?tr(u.lang,'Поле занято, попробуйте ещё раз через несколько секунд.','Алқап бос емес, бірнеше секундтан кейін қайталаңыз.','The field is busy, try again in a few seconds.'):appliedWaterPrompt(u.lang);
+   return screen(id,note,keyboard([[button(tr(u.lang,'Открыть поле','Алқапты ашу','Open the field'),`field:${u.water.id}`)],back(u.lang)]));
   }
  }
  if(u.mode!=='ai'){
@@ -270,7 +296,7 @@ export async function message(m,ctx) {
   if(result.ok&&!await ignoreDelete(id,m.message_id))await rememberMessage(id,m.message_id,m.date);
  }catch(e){
   const known=['large_image','bad_image','long_text','busy','cooldown','daily_limit','quota','configuration','not_configured','no_answer','unsupported'];
-  const answer=e.message==='off_topic'?tr(u.lang,'С этим не помогу, зато могу подсказать по растениям, поливу и Su-Tech 🌱 Что хочешь узнать?','Бұл сұраққа көмектесе алмаймын, бірақ өсімдік, суару және Su-Tech туралы айта аламын 🌱 Не білгің келеді?','That’s outside my area, but I can help with plants, watering and Su-Tech 🌱 What would you like to know?'):a(u.lang,known.includes(e.message)?e.message:'unavailable');
+  const answer=e.message==='off_topic'?tr(u.lang,'С этим не помогу, зато могу подсказать по растениям, поливу и Su-Tech 🌱 Что вы хотите узнать?','Бұл сұраққа көмектесе алмаймын, бірақ өсімдік, суару және Su-Tech туралы айта аламын 🌱 Не білгіңіз келеді?','That’s outside my area, but I can help with plants, watering and Su-Tech 🌱 What would you like to know?'):a(u.lang,known.includes(e.message)?e.message:'unavailable');
   await screen(id,esc(answer),aiKeys(u.lang),u.generation);
  }
 }

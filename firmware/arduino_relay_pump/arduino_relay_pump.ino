@@ -46,6 +46,9 @@
 #include <EEPROM.h>
 #include <math.h>
 #include <stdlib.h>
+#if __has_include(<avr/wdt.h>)
+#include <avr/wdt.h>  // hardware watchdog (ATmega328P)
+#endif
 
 #define RELAY_PIN 8
 #define BUZZER_PIN 9
@@ -71,6 +74,12 @@
 #define MAX_PUMP_SECONDS 30.0f
 #define MIN_WATER_LEVEL_PCT 8  // Threshold below which pump is blocked (dry-run protection)
 #define MAX_DOSE_ML 1000.0f
+// Watchdog: if loop() stops running for this long (hang), the chip resets and setup() switches the relay off.
+// Needs a bootloader that clears the watchdog after reset (Optiboot, the Arduino Uno default); some old Nano bootloaders
+// loop forever with the watchdog enabled, check this on the real board (see firmware/host_test/README.md).
+#define WATCHDOG_TIMEOUT WDTO_4S
+// The default Serial timeout is 1000 ms: an unfinished command line would delay the pump cutoff by up to a second.
+#define SERIAL_TIMEOUT_MS 50
 
 bool pumpActive = false;
 unsigned long pumpStartTime = 0;
@@ -300,6 +309,7 @@ void playAlarm() {
 }
 
 void setup() {
+  wdt_disable();  // a watchdog reset must not repeat before the relay is made safe
   digitalWrite(RELAY_PIN, RELAY_INACTIVE);
   pinMode(RELAY_PIN, OUTPUT);
   digitalWrite(RELAY_PIN, RELAY_INACTIVE);
@@ -331,10 +341,13 @@ void setup() {
     ; // Wait for USB connection
   }
 
+  Serial.setTimeout(SERIAL_TIMEOUT_MS);
   Serial.println("INIT:SU-TECH:v2.1:MULTI_SENSOR_STATION_READY");
+  wdt_enable(WATCHDOG_TIMEOUT);  // last, after the blocking USB wait
 }
 
 void loop() {
+  wdt_reset();
   // 1. Fail-safe pump cutoff timer
   if (pumpActive) {
     unsigned long elapsed = millis() - pumpStartTime;

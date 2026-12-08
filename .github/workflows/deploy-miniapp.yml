@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
     paths: ['frontend', 'serverless/build.mjs', 'serverless/web/**', '.github/workflows/deploy-miniapp.yml']
+permissions:
+  contents: read   # nothing here writes to the repository
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -22,6 +24,8 @@ jobs:
           BOT_ENV: ${{ secrets.BOT_ENV }}
         run: |
           test -n "$BOT_ENV" || { echo "Secret BOT_ENV is empty"; exit 1; }
+          # Mask every value on its own: GitHub masks a multi-line secret unreliably.
+          while IFS= read -r line; do v="${line#*=}"; v="${v%$'\r'}"; v="${v#[\"\']}"; v="${v%[\"\']}"; [ "${#v}" -ge 4 ] && echo "::add-mask::$v" || true; done <<< "$BOT_ENV"
           printf '%s\n' "$BOT_ENV" > bot/.env
       - name: Frontend tests
         working-directory: frontend

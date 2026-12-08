@@ -70,14 +70,27 @@ class ObservationRobustness(unittest.TestCase):
         self.assertAlmostEqual(result.dr_end, 6.125)
         self.assertAlmostEqual(result.closure_error(), 0)
 
-    def test_historical_no_check_baseline_matches_archived_weather_result(self):
-        with (WEATHER_DIR.parent.parent / "results" / "simulation_runs.csv").open(newline="", encoding="utf-8") as f:
-            expected = next(r for r in csv.DictReader(f) if r["strategy"] == "sutech" and r["crop"] == "cotton"
-                            and r["method"] == "drip" and r["location"] == "Turkestan" and r["year"] == "2021")
+    def _archived_run(self, folder):
+        path = WEATHER_DIR.parent.parent / "results" / folder / "simulation_runs.csv"
+        with path.open(newline="", encoding="utf-8") as f:
+            return next(r for r in csv.DictReader(f) if r["strategy"] == "sutech" and r["crop"] == "cotton"
+                        and r["method"] == "drip" and r["location"] == "Turkestan" and r["year"] == "2021")
+
+    def _no_check_run(self, variant):
         weather = season_weather(fetch_power("Turkestan", 43.30, 68.25, 2021), "cotton", 2021)
-        with study.engine_variant("historical"):
-            actual = run_season("cotton", "loam", "drip", weather,
-                                study.observation_decider(study.Scenario(missing_checks="all")))
+        with study.engine_variant(variant):
+            return run_season("cotton", "loam", "drip", weather,
+                              study.observation_decider(study.Scenario(missing_checks="all")))
+
+    def test_historical_no_check_baseline_matches_archived_weather_result(self):
+        # the archived fao56.6 study (no wetted-fraction correction)
+        expected, actual = self._archived_run("fao56.6"), self._no_check_run("historical")
+        self.assertAlmostEqual(actual.gross_mm * 10, float(expected["gross_m3_ha"]))
+        self.assertEqual(actual.events, int(expected["events"]))
+
+    def test_current_no_check_baseline_matches_main_study_result(self):
+        # the main study (research/results) runs the current engine since 2026-12-07
+        expected, actual = self._archived_run("."), self._no_check_run("current")
         self.assertAlmostEqual(actual.gross_mm * 10, float(expected["gross_m3_ha"]))
         self.assertEqual(actual.events, int(expected["events"]))
 
