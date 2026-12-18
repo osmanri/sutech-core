@@ -1,0 +1,12 @@
+{
+  "name": "sutech-pitch-deck",
+  "private": true,
+  "description": "Builds docs/pitch/files/Su-Tech.pptx and .pdf; see README.md",
+  "scripts": { "build": "python build_deck.py" },
+  "dependencies": {
+    "@phosphor-icons/core": "2.1.1",
+    "jszip": "3.10.1",
+    "playwright": "1.56.1",
+    "pptxgenjs": "3.12.0"
+  }
+}

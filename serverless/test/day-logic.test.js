@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setFetch} from 'sdk';
-import {put,get} from '../tgcloud/lib/store.js';
+import {put,get,list,remove,removeFieldReports} from '../tgcloud/lib/store.js';
 import {calculateField,refresh,waterField,checkMoisture,ownedField,currentResult} from '../tgcloud/lib/fields.js';
 import {calculate,parseField} from '../tgcloud/lib/balance.js';
 import {validateWeather} from '../tgcloud/lib/weather.js';
@@ -76,6 +76,51 @@ test('a day without provider data is reported as a gap and only its logged actio
   }finally{home();}
 });
 
+test('the missing-weather warning survives later refreshes until a soil check',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(815,p);
+  travel(2);try{
+    serve({'-2':[6,0],'-1':[null,null],0:[6,0]});const r=await refresh(815,a.id);
+    assert.equal(r.gap_days,1);
+    serve({'-2':[6,0],'-1':[null,null],0:[7,0]});     // forecast changed: recompute runs again, closes no new day
+    const again=await refresh(815,a.id);
+    assert.equal(again.gap_days,1,'the warning must not vanish');
+    const c=await checkMoisture(815,a.id,'normal');
+    assert.equal(c.gap_days,0,'a soil check clears it');
+  }finally{home();}
+});
+
+test('an implausible watering volume is refused and not recorded',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(816,p);
+  await assert.rejects(waterField(816,a.id,100000,a.deficit,a.revision),/volume_implausible/);
+  const again=await refresh(816,a.id);
+  assert.equal(again.deficit,a.deficit);assert.equal((again.events??[]).length,0);
+});
+
+test('deleting a field removes its saved reports (they hold coordinates and weather)',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(817,p);const other=await calculateField(817,base());
+  assert.ok((await list(817,'report',50)).filter(r=>r.field_id===a.id).length>=1);
+  await remove(`field:${a.id}`,817,'field');await removeFieldReports(817,a.id);
+  const left=await list(817,'report',50);
+  assert.equal(left.filter(r=>r.field_id===a.id).length,0);
+  assert.ok(left.some(r=>r.field_id===other.id),'other fields keep their reports');
+});
+
+test('the 101st field is refused instead of creating a duplicate later',async()=>{
+  serve({0:[6,0]});
+  for(let i=0;i<100;i++)await calculateField(819,base());
+  await assert.rejects(()=>calculateField(819,base()),/too_many_fields/);
+  const first=(await list(819,'field',100))[0];await calculateField(819,first.payload);  // an existing field still opens
+  assert.equal((await list(819,'field',100)).length,100);
+});
+
+test('a repeated soil check does not undo a watering logged after the first one',async()=>{
+  const p=base();serve({0:[6,0]});const a=await calculateField(822,p);
+  const c=await checkMoisture(822,a.id,'dry');
+  const w=await waterField(822,a.id,50,c.deficit,c.revision);
+  const again=await checkMoisture(822,a.id,'dry');          // the same tap delivered again
+  assert.equal(again.deficit,w.deficit);assert.equal(again.checks.length,1);
+});
+
 test('legacy rows migrate: past last_day is accepted as closed, today is rebuilt from its start state',async()=>{
   const p={...base(),planting:undefined};delete p.planting;
   const f=parseField(p),res=calculate(f,5,0);
@@ -91,7 +136,7 @@ test('legacy rows migrate: past last_day is accepted as closed, today is rebuilt
 
 test('re-submitted field: changed soil restarts, changed pump keeps the balance, unchanged says so',async()=>{
   const p=base();serve({0:[6,0]});const a=await calculateField(807,p);
-  await waterField(807,a.id,5,a.deficit,a.revision);
+  const watered=await waterField(807,a.id,5,a.deficit,a.revision),net=watered.events.at(-1).net_mm;
   const same=await calculateField(807,{...p,moisture_condition:'dry'});
   assert.equal(same.submit,'existing');assert.equal(same.id,a.id);
   const pump=await calculateField(807,{...p,power_price:25,pump_power_kw:10,pump_productivity_m3h:30});
@@ -99,8 +144,9 @@ test('re-submitted field: changed soil restarts, changed pump keeps the balance,
   const reset=await calculateField(807,{...p,soil_type:'sand',irrigation_type:'furrow'});
   assert.equal(reset.submit,'reset');assert.equal(reset.id,a.id);
   assert.equal((await ownedField(807,a.id)).payload.soil_type,'sand');
-  assert.ok(Math.abs(reset.deficit-etcOf({...p,soil_type:'sand',irrigation_type:'furrow'},50,parseField({...p,soil_type:'sand',irrigation_type:'furrow'}).yesterday,6).deficit)<1e-9,
-    'the earlier watering is not replayed into the restarted balance');
+  // Today's watering really happened: it stays in the restarted balance, so the farmer is not told to water twice.
+  assert.ok(Math.abs(reset.deficit-Math.max(0,etcOf({...p,soil_type:'sand',irrigation_type:'furrow'},50,parseField({...p,soil_type:'sand',irrigation_type:'furrow'}).yesterday,6).deficit-net))<1e-9,
+    'the same-day watering is kept after a correction');
   void get;
 });
 

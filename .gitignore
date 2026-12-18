@@ -26,3 +26,7 @@ firmware/host_test/test_firmware
 
 # Scratch folders
 tmp/
+
+# Pitch deck build (python docs/pitch/deck-src/build_deck.py)
+docs/pitch/deck-src/build/
+docs/pitch/deck-src/node_modules/

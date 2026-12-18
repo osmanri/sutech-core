@@ -7,26 +7,33 @@ scenario and evidence references are in `../GREENHOUSE_BRIEF_EN.md`.
 
 The original competition presentation below is kept for historical reference.
 
-The Su-Tech pitch deck (PowerPoint, native objects) is generated, not drawn by hand.
+The competition deck `../files/Su-Tech.pptx` and `../files/Su-Tech.pdf` (17 slides, Russian) is generated, not drawn by hand.
+Rebuilt on 7 December 2026 from these sources: numbers from the current engine `fao56.10`, a link for every
+external number on slide 17, no empty photo frames. A test (`tests/test_pitch_deck.py`) checks that the chart and the
+headline numbers in `deck7.js` match `research/results/`, so the deck cannot silently fall behind the study again.
 
 | File | Role |
 |---|---|
-| `deck7.js` | the deck: slide structure of the mentor's deck, "big photo, then text" layouts, speaker notes (pptxgenjs) |
-| `animate.py` | adds real PowerPoint motion: Morph transitions and staggered entrance animations |
-| `assets6.js` | renders line icons (Phosphor, MIT), glow blobs and the base background |
-| `deck-canva.js`, `prep_canva.py` | Canva edition (`files/Su-Tech-Canva.pptx`): same slides, only objects Canva imports cleanly (explicit hex colours and fonts, no masters, charts, tables or transparency; charts and fades baked into images) |
-| `process2.py`, `build_all.py` | turn free Wikimedia Commons photos into dark, tinted slide backgrounds |
+| `build_deck.py` | runs everything below and writes the PPTX and PDF |
+| `deck7.js` | the deck: slides, sources, speaker notes (pptxgenjs) |
+| `photos.json`, `fetch_photos.py` | slide photos from Wikimedia Commons with author and licence; the licence is re-checked on download |
+| `process2.py`, `build_all.py` | turn the photos into dark, tinted slide backgrounds |
+| `assets6.js` | renders the icons (Phosphor, MIT), glow blobs, dot grid and base background |
+| `apply_theme.js` | writes the Su-Tech colours and fonts into the PowerPoint theme |
+| `animate.py` | adds Morph transitions and staggered entrance animations |
+| `own/` | the author's own images: logo, bot screenshots, QR code |
+| `deck-canva.js`, `prep_canva.py` | Canva edition (`files/Su-Tech-Canva.pptx`); NOT rebuilt on 7 December, still shows old numbers, do not use |
 
-Build (needs `pptxgenjs`, `playwright`, Pillow, the fonts Manrope + Inter):
+Build (Windows; needs Node, Python with Pillow, the fonts Manrope and Inter installed, PowerPoint for the PDF):
 
 ```bash
-OUT=static.pptx node deck7.js <path-to-pptx-skill>
-python animate.py static.pptx Su-Tech.pptx
-# Canva edition (run in the folder with m/ and img/ assets):
-python prep_canva.py && node deck-canva.js
+npm install
+python build_deck.py            # add --preview for PNG previews in build/preview, --no-pdf without PowerPoint
 ```
 
-In Canva: Create a design → Import file → `Su-Tech-Canva.pptx`. PowerPoint animations are not imported; add them in Canva (Animate).
+Manrope is a variable font. PowerPoint cannot select its ExtraBold instance by name, so headings use Manrope with bold.
+Hidden slides (reviews, limitations for jury questions) are left out of the PDF.
 
-Photo credits (all from Wikimedia Commons): see the last slide. The logo and the bot screenshots are the author's own.
-Icons: Phosphor Icons (MIT). The blue double-drop icon next to the title of slide 1 (`icons/drops-duo.png`) is from Flaticon (free licence: keep the credit on slides 1 and 16; [add the author's name shown on the icon's Flaticon page, icon id 315339]). Fonts: Manrope and Inter (SIL OFL).
+What is still `[in brackets]` on the slides and only the author can fill: school and city (slide 1), place, dates and what is measured in the pilot (slide 7), cost of the stand (slide 11), mentor and team member (slide 15), contact (slide 16), CropX prices (slide 12).
+
+Photo credits: slide 17 lists every photo from `photos.json`. Icons: Phosphor Icons (MIT). Fonts: Manrope and Inter (SIL OFL). The logo and the bot screenshots are the author's own.

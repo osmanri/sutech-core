@@ -103,9 +103,9 @@ class TruthMisspecification(unittest.TestCase):
         from research.simulate import _TRUTH, calendar_decider, run_season, truth_differs
         base = run_season('cotton', 'loam', 'drip', self.weather(), calendar_decider(3, 20))
         with truth_differs(1.15, 0.8):
-            self.assertEqual(_TRUTH, {'kc_mult': 1.15, 'taw_mult': 0.8})
+            self.assertEqual(_TRUTH, {'kc_mult': 1.15, 'taw_mult': 0.8, 'p_mult': 1.0})
             stressed = run_season('cotton', 'loam', 'drip', self.weather(), calendar_decider(3, 20))
-        self.assertEqual(_TRUTH, {'kc_mult': 1.0, 'taw_mult': 1.0})
+        self.assertEqual(_TRUTH, {'kc_mult': 1.0, 'taw_mult': 1.0, 'p_mult': 1.0})
         self.assertAlmostEqual(base.etm * 1.15, stressed.etm)           # real crop uses 15 % more
         self.assertGreaterEqual(stressed.stress_days, base.stress_days)  # and the same dose is no longer enough
         again = run_season('cotton', 'loam', 'drip', self.weather(), calendar_decider(3, 20))

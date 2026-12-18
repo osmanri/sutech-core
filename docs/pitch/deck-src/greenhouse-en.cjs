@@ -44,7 +44,7 @@ function row(slide,y,heading,body){
 {
  const s=frame('EVIDENCE','What can be verified today');
  row(s,2.05,'Calculation','The browser and bot use the same FAO-56-based engine. Review water volume, root-zone assumptions and the reason for the recommendation.');
- row(s,3.42,'Simulation','15–28% water savings appeared in selected historical cotton and maize simulations with specified baselines and yield assumptions.');
+ row(s,3.42,'Simulation','19–31% model water savings (engine fao56.10) appeared in cotton and maize simulations against the best fixed calendar at equal modelled yield. These are model results, not field measurements.');
  row(s,4.79,'Greenhouse pilot','Greenhouse savings and accuracy still require measurements of applied water, soil condition and crop outcomes.');
  T(s,'The code was written with an AI assistant.',.86,6.35,11.7,.35,15,{color:green,bold:true});
 }

@@ -45,7 +45,8 @@ test('home opens the short setup, which requires a field type and applies the se
   await action(id,'home');assert.ok(buttons().some(b=>b.text==='Calculate irrigation'&&b.callback_data==='plan'));
   await press('plan');assert.match(last().text,/1\/7/);
   await press(':cotton');assert.match(last().text,/2\/7/);
-  await say('2');assert.match(last().text,/3\/7/);assert.match(last().text,/location/i);
+  await say('2');assert.match(last().text,/2\/7/);assert.match(last().text,/sotkas, hectares or square metres/);  // a bare number asks for the unit
+  await press(':2 га');assert.match(last().text,/3\/7/);assert.match(last().text,/location/i);
   await say('47.12 51.88');assert.match(last().text,/4\/7/);assert.match(last().text,/date/);
   const planted=new Date(Date.now()-60*86400000),dd=`${String(planted.getUTCDate()).padStart(2,'0')}.${String(planted.getUTCMonth()+1).padStart(2,'0')}.${planted.getUTCFullYear()}`;
   await say(dd);assert.match(last().text,/5\/7/);

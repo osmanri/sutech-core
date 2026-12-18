@@ -21,15 +21,17 @@ python3 -m research.misspecified                     # -> research/results/missp
 python3 crops/build.py --check
 ```
 
-**Which engine produced the published numbers.** The published study (README of `research/`, the website, the slides) was
-computed with the engine before the drip wetted-fraction correction (FAO-56 eq. 60). The study switches that correction
-off by default, so step 2 reproduces the published tables (to floating-point noise, about 1e-16). To see the effect of the
-correction: `SUTECH_STUDY_WETTED_FRACTION=on python3 -m research.simulate` (drip saving cotton 25 → 31 %, maize 15 → 20 %).
+**Which engine produces the numbers.** Since 2026-12-07 every study script runs the CURRENT bot engine (`fao56.10`,
+drip initial Kc x wetted fraction, FAO-56 eq. 60), so step 2 gives the numbers in `research/README.md`. The earlier published
+numbers (engine `fao56.6`, no wetted-fraction correction) are kept in `research/results/fao56.6/` and are reproduced with
+`SUTECH_STUDY_WETTED_FRACTION=off python3 -m research.simulate --out <dir>` (to floating-point noise, about 1e-16). Drip saving
+changed from 25 to 31 % (cotton) and from 15 to 20 % (maize); furrow is identical.
 
 **What these numbers are and are not.** A computer study of the FAO-56 balance on real weather. It is not a field
 measurement. The pot experiment (`experiment/PROTOCOL.md`) and a field pilot are planned; no results from them exist yet.
 
 **The engine itself.** `bot/water_balance.py` (Python reference) and `serverless/tgcloud/lib/balance.js` (live bot and the
 website demo) must give the same numbers: 1 425 Python reference scenarios are checked in JavaScript on every change, and
-5 000 random fields are checked against an independent re-derivation of the FAO-56 equations
-(`serverless/test/independent-audit.test.js`). Coefficients and their sources: `docs/COEFFICIENT_CHECK.md`, `docs/METHOD.md`.
+5 000 random fields are checked against a re-derivation of the FAO-56 equations
+(`serverless/test/independent-audit.test.js`; it shares the coefficient tables with the engine, so it catches
+transcription errors in formulas, not wrong coefficients; see `docs/LIMITATIONS.md`). Coefficients and their sources: `docs/COEFFICIENT_CHECK.md`, `docs/METHOD.md`.
